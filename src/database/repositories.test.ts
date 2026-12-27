@@ -12,6 +12,7 @@ import {
   saveDifficultWord,
   saveSettings,
   updateDifficultWordNote,
+  updateTextYouTubeUrl,
 } from './repositories';
 import {
   parseAndValidateDifficultWordsJson,
@@ -212,5 +213,30 @@ describe('IndexedDB repositories & integrity', () => {
     expect(restored.settings.ocultarTraducciones).toBe(true);
     expect(restored.settings.velocidadVoz).toBe(0.75);
     expect(restored.settings.acentoYouGlish).toBe('uk');
+  });
+
+  it('persiste youtubeUrl (vía actualización o JSON) e inicio por oración en IndexedDB y respaldos', async () => {
+    const added = await addText({
+      titulo: 'TED Talk Sync',
+      oraciones: [
+        { en: 'Hello everyone.', es: 'Hola a todos.', parrafo: 1, inicio: 14 },
+      ],
+      verbos: [],
+    });
+
+    await updateTextYouTubeUrl(added.text.id, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+
+    closeDatabaseConnection();
+    const loaded = await loadAllData();
+    expect(loaded.texts[0]?.youtubeUrl).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(loaded.sentences[0]?.inicio).toBe(14);
+
+    const backup = await createFullBackupPayload();
+    const validated = parseAndValidateFullBackupJson(JSON.stringify(backup));
+    expect(validated.ok).toBe(true);
+    expect(validated.data?.payload.texts[0]?.youtubeUrl).toBe(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+    );
+    expect(validated.data?.payload.sentences[0]?.inicio).toBe(14);
   });
 });

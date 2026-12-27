@@ -11,6 +11,7 @@ Aplicación web progresiva (PWA) personal y 100 % local diseñada para hispanoha
 **Cuaderno de Inglés** permite importar textos propios en formato JSON con oraciones en inglés, traducción al español y vocabulario contextual (verbos, *phrasal verbs* y expresiones multipalabra). Desde la interfaz en español puedes:
 
 - Leer textos separados por párrafos y alternar entre mostrar u ocultar traducciones.
+- Vincular un video de **YouTube** a cada texto (desde la interfaz de Lectura o en el JSON) para escuchar y leer al mismo tiempo, con modo compacto/fijo, controles de estudio (`-5 s`, `+5 s`, velocidad), pausa automática al consultar palabras y sincronización opcional por marca de tiempo (`inicio`) en cada oración.
 - Escuchar oraciones completas y palabras con la API nativa `SpeechSynthesis`.
 - Consultar cualquier palabra o expresión dentro de su contexto real (con prioridad automática a expresiones multipalabra frente a palabras aisladas).
 - Consultar transcripciones fonéticas IPA cuando existan en el archivo importado (sin inventar datos faltantes).
@@ -168,6 +169,9 @@ Cada archivo JSON de contenido debe cumplir la siguiente estructura:
 - **Campos obligatorios:** `titulo`, `oraciones` (mínimo 1 elemento con `en`, `es` y `parrafo` entero >= 1) y `verbos` (lista de elementos con `verbo`, `es`, `nivel` y `tipo`).
 - **Niveles válidos (`nivel`):** `A1`, `A2`, `B1`, `B2`, `C1`, `C2`.
 - **Tipos válidos (`tipo`):** `verb`, `phrasal`, `expresion`.
+- **Campos opcionales de video y sincronización (Opción B + C):**
+  - `youtubeUrl` en la raíz del JSON: enlace válido de YouTube (`https://www.youtube.com/watch?v=...` o `https://youtu.be/...`). También puede añadirse, editarse o quitarse directamente desde la vista de **Lectura**.
+  - `inicio` en cada elemento de `oraciones`: marca de tiempo opcional en segundos (`14` o `14.5`) o en formato `"MM:SS"` / `"HH:MM:SS"`. Cuando existe junto a un video vinculado, muestra un botón de tiempo en cada oración para saltar al instante exacto y resalta la oración activa durante la reproducción.
 - **Campos opcionales en cada elemento de `verbos`:** `ipa` (texto), `explicacion` (texto), `ejemplos` (lista de textos).
   - Si no existe `ipa`, la interfaz muestra **"No disponible"** (nunca se inventa).
   - Si no existe `explicacion` o `ejemplos`, esas secciones se omiten.

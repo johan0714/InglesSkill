@@ -183,4 +183,32 @@ describe('json-validator', () => {
     expect(res.ok).toBe(false);
     expect(res.errors.some((e) => e.campo === 'sentences[0].textoId')).toBe(true);
   });
+
+  it('valida campos opcionales youtubeUrl e inicio (segundos y MM:SS) y rechaza valores inválidos', () => {
+    const valid = JSON.stringify({
+      titulo: 'TED Talk',
+      youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      oraciones: [
+        { en: 'First line.', es: 'Primera línea.', parrafo: 1, inicio: 0 },
+        { en: 'Second line.', es: 'Segunda línea.', parrafo: 1, inicio: '1:15' },
+      ],
+      verbos: [],
+    });
+    const okRes = parseAndValidateContentJson(valid);
+    expect(okRes.ok).toBe(true);
+    expect(okRes.data?.youtubeUrl).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(okRes.data?.oraciones[0]?.inicio).toBe(0);
+    expect(okRes.data?.oraciones[1]?.inicio).toBe(75);
+
+    const invalid = JSON.stringify({
+      titulo: 'Bad YT',
+      youtubeUrl: 'https://example.com/not-youtube',
+      oraciones: [{ en: 'Hi.', es: 'Hola.', parrafo: 1, inicio: -10 }],
+      verbos: [],
+    });
+    const badRes = parseAndValidateContentJson(invalid);
+    expect(badRes.ok).toBe(false);
+    expect(badRes.errors.some((e) => e.campo === 'youtubeUrl')).toBe(true);
+    expect(badRes.errors.some((e) => e.campo === 'oraciones[0].inicio')).toBe(true);
+  });
 });

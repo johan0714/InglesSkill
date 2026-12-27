@@ -83,15 +83,24 @@ function buildRecordsFromPayload(payload: ImportedContentPayload): {
     tituloNormalizado: normalizeTextKey(tituloClean),
     importadoEn: new Date().toISOString(),
   };
+  if (payload.youtubeUrl) {
+    text.youtubeUrl = payload.youtubeUrl;
+  }
 
-  const sentences: SentenceRecord[] = payload.oraciones.map((item, idx) => ({
-    id: createId('sen'),
-    textoId,
-    en: normalizeWhitespace(item.en),
-    es: normalizeWhitespace(item.es),
-    parrafo: item.parrafo,
-    orden: idx,
-  }));
+  const sentences: SentenceRecord[] = payload.oraciones.map((item, idx) => {
+    const rec: SentenceRecord = {
+      id: createId('sen'),
+      textoId,
+      en: normalizeWhitespace(item.en),
+      es: normalizeWhitespace(item.es),
+      parrafo: item.parrafo,
+      orden: idx,
+    };
+    if (item.inicio !== undefined) {
+      rec.inicio = item.inicio;
+    }
+    return rec;
+  });
 
   const seenVerbKeys = new Set<string>();
   const verbs: VerbRecord[] = [];
@@ -265,6 +274,35 @@ export async function deleteText(targetTextId: string): Promise<{ preservedDiffi
   );
 
   return { preservedDifficultCount };
+}
+
+export async function updateTextYouTubeUrl(
+  textoId: string,
+  youtubeUrl: string | null
+): Promise<TextRecord> {
+  return runTransaction(
+    [STORES.TEXTS],
+    'readwrite',
+    async (tx) => {
+      const store = tx.objectStore(STORES.TEXTS);
+      const current = await promisifyRequest<TextRecord | undefined>(
+        store.get(textoId),
+        'No se encontró el texto seleccionado'
+      );
+      if (!current) {
+        throw new Error('El texto seleccionado ya no existe.');
+      }
+      const updated: TextRecord = { ...current };
+      if (youtubeUrl && youtubeUrl.trim().length > 0) {
+        updated.youtubeUrl = youtubeUrl.trim();
+      } else {
+        delete updated.youtubeUrl;
+      }
+      await promisifyRequest(store.put(updated), 'No se pudo actualizar el enlace de YouTube');
+      return updated;
+    },
+    'No se pudo guardar el video de YouTube para este texto'
+  );
 }
 
 export interface SaveDifficultWordInput {

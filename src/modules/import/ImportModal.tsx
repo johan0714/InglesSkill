@@ -284,6 +284,14 @@ export function ImportModal({
                   <dd className="font-medium text-[var(--ink)]">{parsedPayload.verbos.length}</dd>
                 </div>
               </dl>
+              {parsedPayload.youtubeUrl ? (
+                <p className="mt-2 text-xs text-[var(--accent)]">
+                  Incluye video de YouTube vinculado
+                  {parsedPayload.oraciones.some((o) => typeof o.inicio === 'number')
+                    ? ' y marcas de tiempo en oraciones.'
+                    : '.'}
+                </p>
+              ) : null}
             </div>
           ) : null}
 

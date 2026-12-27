@@ -19,6 +19,7 @@ import {
   saveDifficultWord,
   saveSettings,
   updateDifficultWordNote,
+  updateTextYouTubeUrl,
   type SaveDifficultWordInput,
 } from '../../database/repositories';
 import {
@@ -58,6 +59,7 @@ interface AppDataContextValue {
     payload: ImportedContentPayload
   ) => Promise<{ text: TextRecord; preservedDifficultCount: number }>;
   removeText: (targetTextId: string) => Promise<{ preservedDifficultCount: number }>;
+  setTextYouTubeUrl: (textoId: string, youtubeUrl: string | null) => Promise<TextRecord>;
   markAsDifficult: (
     input: SaveDifficultWordInput
   ) => Promise<{ record: DifficultWordRecord; created: boolean }>;
@@ -199,6 +201,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [texts, reloadAll, showNotice]
   );
 
+  const setTextYouTubeUrl = useCallback(
+    async (textoId: string, youtubeUrl: string | null) => {
+      const updated = await updateTextYouTubeUrl(textoId, youtubeUrl);
+      setTexts((prev) => prev.map((t) => (t.id === textoId ? updated : t)));
+      showNotice(
+        youtubeUrl
+          ? 'Video de YouTube vinculado a este texto.'
+          : 'Enlace de YouTube desvinculado de este texto.'
+      );
+      return updated;
+    },
+    [showNotice]
+  );
+
   const markAsDifficult = useCallback(
     async (input: SaveDifficultWordInput) => {
       const result = await saveDifficultWord(input);
@@ -307,6 +323,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       importNewText,
       replaceExistingText,
       removeText,
+      setTextYouTubeUrl,
       markAsDifficult,
       unmarkDifficult,
       editDifficultNote,
@@ -333,6 +350,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       importNewText,
       replaceExistingText,
       removeText,
+      setTextYouTubeUrl,
       markAsDifficult,
       unmarkDifficult,
       editDifficultNote,

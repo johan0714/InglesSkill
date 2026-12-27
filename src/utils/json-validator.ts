@@ -24,6 +24,10 @@ import type {
   ValidationResult,
 } from '../types/import';
 import {
+  normalizeYouTubeUrl,
+  parseTimestampToSeconds,
+} from '../services/youtube';
+import {
   buildDifficultDedupeKey,
   createId,
   normalizeTextKey,
@@ -103,6 +107,28 @@ export function validateContentJson(raw: unknown): ValidationResult<ImportedCont
     titulo = normalizeWhitespace(raw.titulo);
   }
 
+  // youtubeUrl (opcional)
+  let youtubeUrl: string | undefined;
+  if (raw.youtubeUrl !== undefined && raw.youtubeUrl !== null) {
+    if (typeof raw.youtubeUrl !== 'string') {
+      errors.push({
+        campo: 'youtubeUrl',
+        motivo: 'Si se incluye, debe ser una URL válida de YouTube en formato texto.',
+      });
+    } else if (raw.youtubeUrl.trim().length > 0) {
+      const normalizedYt = normalizeYouTubeUrl(raw.youtubeUrl);
+      if (!normalizedYt) {
+        errors.push({
+          campo: 'youtubeUrl',
+          motivo:
+            'No es un enlace válido de YouTube (acepta youtube.com/watch?v=... o youtu.be/...).',
+        });
+      } else {
+        youtubeUrl = normalizedYt;
+      }
+    }
+  }
+
   // oraciones
   const oraciones: ImportedSentenceInput[] = [];
   if (!Array.isArray(raw.oraciones)) {
@@ -150,12 +176,30 @@ export function validateContentJson(raw: unknown): ValidationResult<ImportedCont
         });
       }
 
+      let inicio: number | undefined;
+      if (item.inicio !== undefined && item.inicio !== null && item.inicio !== '') {
+        const parsedTime = parseTimestampToSeconds(item.inicio);
+        if (parsedTime === null) {
+          errors.push({
+            campo: `${prefix}.inicio`,
+            motivo:
+              'Si se incluye, debe ser un número de segundos mayor o igual a 0 o un tiempo "MM:SS".',
+          });
+        } else {
+          inicio = parsedTime;
+        }
+      }
+
       if (enValid && esValid && parrafoValid) {
-        oraciones.push({
+        const sentenceInput: ImportedSentenceInput = {
           en: normalizeWhitespace(item.en as string),
           es: normalizeWhitespace(item.es as string),
           parrafo: item.parrafo as number,
-        });
+        };
+        if (inicio !== undefined) {
+          sentenceInput.inicio = inicio;
+        }
+        oraciones.push(sentenceInput);
       }
     });
   }
@@ -302,9 +346,14 @@ export function validateContentJson(raw: unknown): ValidationResult<ImportedCont
     return { ok: false, errors, warnings };
   }
 
+  const contentData: ImportedContentPayload = { titulo, oraciones, verbos };
+  if (youtubeUrl) {
+    contentData.youtubeUrl = youtubeUrl;
+  }
+
   return {
     ok: true,
-    data: { titulo, oraciones, verbos },
+    data: contentData,
     errors: [],
     warnings,
   };
@@ -567,12 +616,24 @@ export function parseAndValidateFullBackupJson(
       }
       textIds.add(item.id);
       const cleanTitle = normalizeWhitespace(item.titulo);
-      texts.push({
+      const textEntry: TextRecord = {
         id: item.id,
         titulo: cleanTitle,
         tituloNormalizado: normalizeTextKey(cleanTitle),
         importadoEn: item.importadoEn,
-      });
+      };
+      if (typeof item.youtubeUrl === 'string' && item.youtubeUrl.trim().length > 0) {
+        const normalizedYt = normalizeYouTubeUrl(item.youtubeUrl);
+        if (!normalizedYt) {
+          errors.push({
+            campo: `${p}.youtubeUrl`,
+            motivo: 'Contiene una URL de YouTube no válida.',
+          });
+          return;
+        }
+        textEntry.youtubeUrl = normalizedYt;
+      }
+      texts.push(textEntry);
     });
   }
 
@@ -611,14 +672,26 @@ export function parseAndValidateFullBackupJson(
         return;
       }
       const orden = typeof item.orden === 'number' && Number.isInteger(item.orden) ? item.orden : idx;
-      sentences.push({
+      const sentenceRec: SentenceRecord = {
         id: item.id,
         textoId: item.textoId,
         en: normalizeWhitespace(item.en),
         es: normalizeWhitespace(item.es),
         parrafo: item.parrafo,
         orden,
-      });
+      };
+      if (item.inicio !== undefined && item.inicio !== null) {
+        const parsedTime = parseTimestampToSeconds(item.inicio);
+        if (parsedTime === null) {
+          errors.push({
+            campo: `${p}.inicio`,
+            motivo: 'Debe ser un número de segundos mayor o igual a 0.',
+          });
+          return;
+        }
+        sentenceRec.inicio = parsedTime;
+      }
+      sentences.push(sentenceRec);
     });
   }
 

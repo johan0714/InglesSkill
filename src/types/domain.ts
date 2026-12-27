@@ -17,6 +17,7 @@ export interface TextRecord {
   titulo: string;
   tituloNormalizado: string;
   importadoEn: string;
+  youtubeUrl?: string;
 }
 
 export interface SentenceRecord {
@@ -26,6 +27,7 @@ export interface SentenceRecord {
   es: string;
   parrafo: number;
   orden: number;
+  inicio?: number;
 }
 
 export interface VerbRecord {

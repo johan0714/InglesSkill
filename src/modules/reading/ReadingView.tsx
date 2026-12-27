@@ -1,6 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   BookOpen,
+  Clock,
   Eye,
   EyeOff,
   FilePlus2,
@@ -10,8 +11,14 @@ import {
   Square,
   Trash2,
   Volume2,
+  Youtube,
 } from 'lucide-react';
 import type { SentenceRecord, TextRecord } from '../../types/domain';
+import {
+  findActiveSentenceIdAtTime,
+  formatSecondsAsTimestamp,
+  normalizeYouTubeUrl,
+} from '../../services/youtube';
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import {
   ContextPanel,
@@ -20,10 +27,15 @@ import {
 } from '../../shared/components/ContextPanel';
 import { EmptyState } from '../../shared/components/EmptyState';
 import { useAppData } from '../../shared/context/AppDataContext';
+import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import {
   InteractiveSentence,
   type ActiveSelectionMarker,
 } from './InteractiveSentence';
+import {
+  YouTubeStudyPlayer,
+  type YouTubeStudyPlayerHandle,
+} from './YouTubeStudyPlayer';
 
 interface ReadingViewProps {
   onOpenImport: (replaceTarget?: TextRecord | null) => void;
@@ -42,14 +54,24 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
     settings,
     updateSettings,
     removeText,
+    setTextYouTubeUrl,
     showNotice,
   } = useAppData();
 
+  const isOnline = useOnlineStatus();
   const [panelTarget, setPanelTarget] = useState<ContextPanelTarget | null>(null);
   const [activeMarker, setActiveMarker] = useState<ActiveSelectionMarker | null>(null);
   const [triggerEl, setTriggerEl] = useState<HTMLElement | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // YouTube study video link editor & optional sentence timestamp sync
+  const [editingYtLink, setEditingYtLink] = useState(false);
+  const [ytDraft, setYtDraft] = useState('');
+  const [ytFormError, setYtFormError] = useState<string | null>(null);
+  const [savingYt, setSavingYt] = useState(false);
+  const [activeSyncedSentenceId, setActiveSyncedSentenceId] = useState<string | null>(null);
+  const ytPlayerRef = useRef<YouTubeStudyPlayerHandle | null>(null);
 
   const activeText = useMemo(
     () => texts.find((t) => t.id === activeTextId) ?? texts[0] ?? null,
@@ -67,6 +89,68 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
     if (!activeText) return [];
     return verbs.filter((v) => v.textoId === activeText.id);
   }, [verbs, activeText]);
+
+  const hasSyncedSentences = useMemo(
+    () => activeSentences.some((s) => typeof s.inicio === 'number'),
+    [activeSentences]
+  );
+
+  useEffect(() => {
+    setEditingYtLink(false);
+    setYtFormError(null);
+    setActiveSyncedSentenceId(null);
+  }, [activeText?.id]);
+
+  const handleOpenYtEditor = () => {
+    setYtDraft(activeText?.youtubeUrl ?? '');
+    setYtFormError(null);
+    setEditingYtLink(true);
+  };
+
+  const handleSaveYtLink = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!activeText) return;
+    const trimmed = ytDraft.trim();
+    if (!trimmed) {
+      setYtFormError('Pega un enlace válido de YouTube (youtube.com/watch?v=... o youtu.be/...).');
+      return;
+    }
+    const normalized = normalizeYouTubeUrl(trimmed);
+    if (!normalized) {
+      setYtFormError(
+        'Enlace no reconocido. Usa una URL de YouTube válida, por ejemplo https://www.youtube.com/watch?v=...'
+      );
+      return;
+    }
+
+    setSavingYt(true);
+    try {
+      await setTextYouTubeUrl(activeText.id, normalized);
+      setEditingYtLink(false);
+      setYtFormError(null);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'No se pudo guardar el enlace de YouTube.',
+        'error'
+      );
+    } finally {
+      setSavingYt(false);
+    }
+  };
+
+  const handleRemoveYtLink = async () => {
+    if (!activeText) return;
+    try {
+      await setTextYouTubeUrl(activeText.id, null);
+      setActiveSyncedSentenceId(null);
+      setEditingYtLink(false);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'No se pudo quitar el video de YouTube.',
+        'error'
+      );
+    }
+  };
 
   const paragraphs = useMemo(() => {
     const groups = new Map<number, SentenceRecord[]>();
@@ -165,24 +249,37 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={handleToggleTranslations}
-            aria-pressed={settings.ocultarTraducciones}
-            className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
-          >
-            {settings.ocultarTraducciones ? (
-              <>
-                <Eye className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                <span>Mostrar traducciones</span>
-              </>
-            ) : (
-              <>
-                <EyeOff className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
-                <span>Ocultar traducciones</span>
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleTranslations}
+              aria-pressed={settings.ocultarTraducciones}
+              className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
+            >
+              {settings.ocultarTraducciones ? (
+                <>
+                  <Eye className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                  <span>Mostrar traducciones</span>
+                </>
+              ) : (
+                <>
+                  <EyeOff className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
+                  <span>Ocultar traducciones</span>
+                </>
+              )}
+            </button>
+
+            {!activeText.youtubeUrl && !editingYtLink ? (
+              <button
+                type="button"
+                onClick={handleOpenYtEditor}
+                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
+              >
+                <Youtube className="h-4 w-4 text-[var(--alert)]" aria-hidden="true" />
+                <span>Añadir video YouTube</span>
+              </button>
+            ) : null}
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -231,7 +328,76 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
             {speech.errorMessage}
           </p>
         ) : null}
+
+        {editingYtLink ? (
+          <form
+            onSubmit={(e) => void handleSaveYtLink(e)}
+            className="space-y-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5"
+          >
+            <label
+              htmlFor="youtube-link-input"
+              className="block text-xs font-semibold text-[var(--ink)]"
+            >
+              Enlace de YouTube para "{activeText.titulo}"
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <input
+                id="youtube-link-input"
+                type="url"
+                value={ytDraft}
+                onChange={(e) => {
+                  setYtDraft(e.target.value);
+                  setYtFormError(null);
+                }}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className="min-w-0 flex-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-paper)] px-3 py-1.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/70"
+              />
+              <button
+                type="submit"
+                disabled={savingYt}
+                className="rounded-[6px] bg-[var(--accent)] px-3.5 py-1.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+              >
+                {savingYt ? 'Guardando...' : 'Guardar video'}
+              </button>
+              <button
+                type="button"
+                disabled={savingYt}
+                onClick={() => {
+                  setEditingYtLink(false);
+                  setYtFormError(null);
+                }}
+                className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+              >
+                Cancelar
+              </button>
+            </div>
+            {ytFormError ? (
+              <p role="alert" className="text-xs text-[var(--alert)]">
+                {ytFormError}
+              </p>
+            ) : (
+              <p className="text-xs text-[var(--ink-muted)]">
+                Queda guardado en este dispositivo junto a este texto para escucharlo mientras lees.
+              </p>
+            )}
+          </form>
+        ) : null}
       </div>
+
+      {/* Study YouTube Video Player (Option B + C) */}
+      {activeText.youtubeUrl ? (
+        <YouTubeStudyPlayer
+          ref={ytPlayerRef}
+          youtubeUrl={activeText.youtubeUrl}
+          hasSyncedSentences={hasSyncedSentences}
+          onTimeUpdate={(seconds) => {
+            if (!hasSyncedSentences) return;
+            setActiveSyncedSentenceId(findActiveSentenceIdAtTime(activeSentences, seconds));
+          }}
+          onEditLink={handleOpenYtEditor}
+          onRemoveLink={() => void handleRemoveYtLink()}
+        />
+      ) : null}
 
       {/* Editorial Reading Canvas */}
       <article className="pt-7">
@@ -259,9 +425,21 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                     speech?.activeSpeechId === speechId && speech.status === 'playing';
                   const isPaused =
                     speech?.activeSpeechId === speechId && speech.status === 'paused';
+                  const isVideoSynced =
+                    activeSyncedSentenceId !== null && activeSyncedSentenceId === sentence.id;
+                  const canJumpInVideo =
+                    Boolean(activeText.youtubeUrl) && typeof sentence.inicio === 'number';
 
                   return (
-                    <div key={sentence.id} className="group flex items-start gap-3">
+                    <div
+                      key={sentence.id}
+                      data-video-active={isVideoSynced ? 'true' : 'false'}
+                      className={`group flex items-start gap-3 transition-colors ${
+                        isVideoSynced
+                          ? 'rounded-[4px] border-l-2 border-[var(--accent)] bg-[var(--accent-soft)]/45 py-1.5 pl-3 pr-2'
+                          : ''
+                      }`}
+                    >
                       <div className="flex shrink-0 flex-col items-center gap-1 pt-1">
                         {isPlaying ? (
                           <button
@@ -303,6 +481,20 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                             <Square className="h-3 w-3" aria-hidden="true" />
                           </button>
                         ) : null}
+
+                        {canJumpInVideo && sentence.inicio !== undefined ? (
+                          <button
+                            type="button"
+                            disabled={!isOnline}
+                            onClick={() => ytPlayerRef.current?.seekToAndPlay(sentence.inicio!)}
+                            aria-label={`Ir al minuto ${formatSecondsAsTimestamp(sentence.inicio)} en el video de YouTube`}
+                            title="Ir a este momento en el video"
+                            className="inline-flex items-center gap-0.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-45"
+                          >
+                            <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                            <span>{formatSecondsAsTimestamp(sentence.inicio)}</span>
+                          </button>
+                        ) : null}
                       </div>
 
                       <div className="min-w-0 flex-1">
@@ -312,6 +504,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                           verbs={activeVerbs}
                           activeSelection={activeMarker}
                           onSelectVerb={(seg, el) => {
+                            ytPlayerRef.current?.pauseForLookup();
                             setTriggerEl(el);
                             setActiveMarker({
                               sentenceId: sentence.id,
@@ -328,6 +521,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                             });
                           }}
                           onSelectPlainWord={(seg, el) => {
+                            ytPlayerRef.current?.pauseForLookup();
                             setTriggerEl(el);
                             setActiveMarker({
                               sentenceId: sentence.id,
@@ -367,6 +561,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         onClose={() => {
           setPanelTarget(null);
           setActiveMarker(null);
+          ytPlayerRef.current?.resumeAfterLookup();
         }}
       />
 

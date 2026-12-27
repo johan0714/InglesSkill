@@ -17,6 +17,7 @@ export interface ImportedSentenceInput {
   en: string;
   es: string;
   parrafo: number;
+  inicio?: number;
 }
 
 export interface ImportedVerbInput {
@@ -31,6 +32,7 @@ export interface ImportedVerbInput {
 
 export interface ImportedContentPayload {
   titulo: string;
+  youtubeUrl?: string;
   oraciones: ImportedSentenceInput[];
   verbos: ImportedVerbInput[];
 }
