@@ -1,0 +1,356 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  addText,
+  clearAllData,
+  deleteDifficultWord,
+  deleteText,
+  loadAllData,
+  mergeImportedDifficultWords,
+  replaceText,
+  restoreFullBackup,
+  saveDifficultWord,
+  saveSettings,
+  updateDifficultWordNote,
+  type SaveDifficultWordInput,
+} from '../../database/repositories';
+import {
+  DEFAULT_SETTINGS,
+  type DifficultWordRecord,
+  type SentenceRecord,
+  type SettingsRecord,
+  type TextRecord,
+  type VerbRecord,
+} from '../../types/domain';
+import type { FullBackupPayload, ImportedContentPayload } from '../../types/import';
+import { buildDifficultDedupeKey } from '../../utils/normalize';
+
+export interface ToastNotice {
+  id: number;
+  message: string;
+  tone: 'info' | 'error';
+}
+
+interface AppDataContextValue {
+  loading: boolean;
+  dbError: string | null;
+  texts: TextRecord[];
+  activeTextId: string | null;
+  sentences: SentenceRecord[];
+  verbs: VerbRecord[];
+  difficultWords: DifficultWordRecord[];
+  settings: SettingsRecord;
+  notice: ToastNotice | null;
+  setActiveTextId: (id: string | null) => void;
+  showNotice: (message: string, tone?: 'info' | 'error') => void;
+  clearNotice: () => void;
+  reloadAll: () => Promise<void>;
+  importNewText: (payload: ImportedContentPayload) => Promise<TextRecord>;
+  replaceExistingText: (
+    targetTextId: string,
+    payload: ImportedContentPayload
+  ) => Promise<{ text: TextRecord; preservedDifficultCount: number }>;
+  removeText: (targetTextId: string) => Promise<{ preservedDifficultCount: number }>;
+  markAsDifficult: (
+    input: SaveDifficultWordInput
+  ) => Promise<{ record: DifficultWordRecord; created: boolean }>;
+  unmarkDifficult: (id: string) => Promise<void>;
+  editDifficultNote: (id: string, nota: string) => Promise<DifficultWordRecord>;
+  importDifficultWords: (
+    records: DifficultWordRecord[]
+  ) => Promise<{ added: number; skipped: number }>;
+  updateSettings: (partial: Partial<Omit<SettingsRecord, 'key'>>) => Promise<SettingsRecord>;
+  restoreBackup: (backup: FullBackupPayload) => Promise<void>;
+  wipeAllData: () => Promise<void>;
+  findDifficultMatch: (palabra: string, oracionOriginal: string) => DifficultWordRecord | undefined;
+}
+
+const AppDataContext = createContext<AppDataContextValue | null>(null);
+
+const ACTIVE_TEXT_STORAGE_KEY = 'ingles_active_text_id';
+
+export function AppDataProvider({ children }: { children: ReactNode }) {
+  const [loading, setLoading] = useState(true);
+  const [dbError, setDbError] = useState<string | null>(null);
+  const [texts, setTexts] = useState<TextRecord[]>([]);
+  const [sentences, setSentences] = useState<SentenceRecord[]>([]);
+  const [verbs, setVerbs] = useState<VerbRecord[]>([]);
+  const [difficultWords, setDifficultWords] = useState<DifficultWordRecord[]>([]);
+  const [settings, setSettings] = useState<SettingsRecord>({ ...DEFAULT_SETTINGS });
+  const [activeTextId, setActiveTextIdState] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ToastNotice | null>(null);
+
+  const showNotice = useCallback((message: string, tone: 'info' | 'error' = 'info') => {
+    setNotice({ id: Date.now(), message, tone });
+  }, []);
+
+  const clearNotice = useCallback(() => {
+    setNotice(null);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => {
+      setNotice((current) => (current?.id === notice.id ? null : current));
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const setActiveTextId = useCallback((id: string | null) => {
+    setActiveTextIdState(id);
+    try {
+      if (id) {
+        window.localStorage.setItem(ACTIVE_TEXT_STORAGE_KEY, id);
+      } else {
+        window.localStorage.removeItem(ACTIVE_TEXT_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage unavailability
+    }
+  }, []);
+
+  const reloadAll = useCallback(async (preferredTextId?: string | null) => {
+    try {
+      setDbError(null);
+      const snapshot = await loadAllData();
+      setTexts(snapshot.texts);
+      setSentences(snapshot.sentences);
+      setVerbs(snapshot.verbs);
+      setDifficultWords(snapshot.difficultWords);
+      setSettings(snapshot.settings);
+
+      setActiveTextIdState((currentId) => {
+        const storedId = (() => {
+          try {
+            return window.localStorage.getItem(ACTIVE_TEXT_STORAGE_KEY);
+          } catch {
+            return null;
+          }
+        })();
+        const candidate = preferredTextId ?? currentId ?? storedId;
+        if (candidate && snapshot.texts.some((t) => t.id === candidate)) {
+          return candidate;
+        }
+        return snapshot.texts[0]?.id ?? null;
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Ocurrió un error inesperado al cargar la base de datos local.';
+      setDbError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reloadAll();
+  }, [reloadAll]);
+
+  const importNewText = useCallback(
+    async (payload: ImportedContentPayload) => {
+      const result = await addText(payload);
+      await reloadAll(result.text.id);
+      setActiveTextId(result.text.id);
+      showNotice(`Se importó "${result.text.titulo}".`);
+      return result.text;
+    },
+    [reloadAll, setActiveTextId, showNotice]
+  );
+
+  const replaceExistingText = useCallback(
+    async (targetTextId: string, payload: ImportedContentPayload) => {
+      const result = await replaceText(targetTextId, payload);
+      await reloadAll(result.text.id);
+      setActiveTextId(result.text.id);
+      const preservedMsg =
+        result.preservedDifficultCount > 0
+          ? ` Se conservaron ${result.preservedDifficultCount} palabra(s) difícil(es).`
+          : '';
+      showNotice(`Se reemplazó "${result.text.titulo}".${preservedMsg}`);
+      return {
+        text: result.text,
+        preservedDifficultCount: result.preservedDifficultCount,
+      };
+    },
+    [reloadAll, setActiveTextId, showNotice]
+  );
+
+  const removeText = useCallback(
+    async (targetTextId: string) => {
+      const target = texts.find((t) => t.id === targetTextId);
+      const result = await deleteText(targetTextId);
+      await reloadAll(null);
+      const preservedMsg =
+        result.preservedDifficultCount > 0
+          ? ` Se conservaron ${result.preservedDifficultCount} palabra(s) difícil(es) de forma independiente.`
+          : '';
+      showNotice(`Texto "${target?.titulo ?? ''}" eliminado.${preservedMsg}`);
+      return result;
+    },
+    [texts, reloadAll, showNotice]
+  );
+
+  const markAsDifficult = useCallback(
+    async (input: SaveDifficultWordInput) => {
+      const result = await saveDifficultWord(input);
+      if (result.created) {
+        setDifficultWords((prev) => [result.record, ...prev]);
+        showNotice(`"${result.record.palabra}" guardada en palabras difíciles.`);
+      } else {
+        showNotice(`"${result.record.palabra}" ya estaba en palabras difíciles.`);
+      }
+      return result;
+    },
+    [showNotice]
+  );
+
+  const unmarkDifficult = useCallback(
+    async (id: string) => {
+      const existing = difficultWords.find((d) => d.id === id);
+      await deleteDifficultWord(id);
+      setDifficultWords((prev) => prev.filter((d) => d.id !== id));
+      if (existing) {
+        showNotice(`"${existing.palabra}" eliminada de palabras difíciles.`);
+      }
+    },
+    [difficultWords, showNotice]
+  );
+
+  const editDifficultNote = useCallback(
+    async (id: string, nota: string) => {
+      const updated = await updateDifficultWordNote(id, nota);
+      setDifficultWords((prev) => prev.map((d) => (d.id === id ? updated : d)));
+      showNotice('Nota personal actualizada.');
+      return updated;
+    },
+    [showNotice]
+  );
+
+  const importDifficultWords = useCallback(
+    async (records: DifficultWordRecord[]) => {
+      const result = await mergeImportedDifficultWords(records);
+      await reloadAll();
+      const summary =
+        result.skipped > 0
+          ? `Se importaron ${result.added} palabra(s) difícil(es) y se omitieron ${result.skipped} duplicada(s).`
+          : `Se importaron ${result.added} palabra(s) difícil(es).`;
+      showNotice(summary);
+      return result;
+    },
+    [reloadAll, showNotice]
+  );
+
+  const updateSettings = useCallback(
+    async (partial: Partial<Omit<SettingsRecord, 'key'>>) => {
+      const updated = await saveSettings(partial);
+      setSettings(updated);
+      return updated;
+    },
+    []
+  );
+
+  const restoreBackup = useCallback(
+    async (backup: FullBackupPayload) => {
+      await restoreFullBackup(backup);
+      await reloadAll(backup.texts[0]?.id ?? null);
+      showNotice('Respaldo restaurado correctamente.');
+    },
+    [reloadAll, showNotice]
+  );
+
+  const wipeAllData = useCallback(async () => {
+    await clearAllData();
+    setActiveTextId(null);
+    await reloadAll(null);
+    showNotice('Se eliminaron todos los datos almacenados en este dispositivo.');
+  }, [reloadAll, setActiveTextId, showNotice]);
+
+  const difficultByKey = useMemo(() => {
+    const map = new Map<string, DifficultWordRecord>();
+    for (const item of difficultWords) {
+      map.set(item.dedupeKey, item);
+    }
+    return map;
+  }, [difficultWords]);
+
+  const findDifficultMatch = useCallback(
+    (palabra: string, oracionOriginal: string) => {
+      return difficultByKey.get(buildDifficultDedupeKey(palabra, oracionOriginal));
+    },
+    [difficultByKey]
+  );
+
+  const value = useMemo<AppDataContextValue>(
+    () => ({
+      loading,
+      dbError,
+      texts,
+      activeTextId,
+      sentences,
+      verbs,
+      difficultWords,
+      settings,
+      notice,
+      setActiveTextId,
+      showNotice,
+      clearNotice,
+      reloadAll: () => reloadAll(),
+      importNewText,
+      replaceExistingText,
+      removeText,
+      markAsDifficult,
+      unmarkDifficult,
+      editDifficultNote,
+      importDifficultWords,
+      updateSettings,
+      restoreBackup,
+      wipeAllData,
+      findDifficultMatch,
+    }),
+    [
+      loading,
+      dbError,
+      texts,
+      activeTextId,
+      sentences,
+      verbs,
+      difficultWords,
+      settings,
+      notice,
+      setActiveTextId,
+      showNotice,
+      clearNotice,
+      reloadAll,
+      importNewText,
+      replaceExistingText,
+      removeText,
+      markAsDifficult,
+      unmarkDifficult,
+      editDifficultNote,
+      importDifficultWords,
+      updateSettings,
+      restoreBackup,
+      wipeAllData,
+      findDifficultMatch,
+    ]
+  );
+
+  return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
+}
+
+export function useAppData(): AppDataContextValue {
+  const ctx = useContext(AppDataContext);
+  if (!ctx) {
+    throw new Error('useAppData debe utilizarse dentro de AppDataProvider.');
+  }
+  return ctx;
+}

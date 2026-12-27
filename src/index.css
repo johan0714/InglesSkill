@@ -1,0 +1,131 @@
+@import '@fontsource/fraunces/500.css';
+@import '@fontsource/fraunces/600.css';
+@import '@fontsource/fraunces/700.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import 'tailwindcss';
+
+:root {
+  --bg-paper: #FAFAF7;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F2F1EC;
+  --ink: #1A1A1A;
+  --ink-muted: #52524D;
+  --border: #E2E0D8;
+  --border-strong: #C9C6BC;
+  --accent: #2F6F4E;
+  --accent-hover: #24573D;
+  --accent-soft: #E9F2EC;
+  --accent-border: #A8CBB8;
+  --alert: #B4452E;
+  --alert-hover: #943622;
+  --alert-soft: #FBECE8;
+
+  /* Modular scale 1.25 (base 16px) */
+  --text-xs: 0.8rem;       /* 12.8px */
+  --text-base: 1rem;       /* 16px */
+  --text-lg: 1.25rem;      /* 20px */
+  --text-xl: 1.5625rem;    /* 25px */
+  --text-2xl: 1.953rem;    /* 31.25px */
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --shadow-panel: 0 8px 28px rgba(26, 26, 26, 0.12);
+  --shadow-dialog: 0 12px 32px rgba(26, 26, 26, 0.16);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-paper);
+    color: var(--ink);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-width: 320px;
+    background-color: var(--bg-paper);
+    color: var(--ink);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-serif-editorial {
+    font-family: 'Fraunces', Georgia, serif;
+    letter-spacing: -0.015em;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    transition:
+      background-color 175ms ease,
+      border-color 175ms ease,
+      color 175ms ease,
+      opacity 175ms ease,
+      box-shadow 175ms ease;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.editorial-panel-shadow {
+  box-shadow: var(--shadow-panel);
+}
+
+.editorial-dialog-shadow {
+  box-shadow: var(--shadow-dialog);
+}
+
+/* Subtle interactive styling for vocabulary matches (not relying on color alone) */
+.vocab-match-token {
+  background-color: var(--accent-soft);
+  border-bottom: 1.5px dashed var(--accent);
+  border-radius: 3px;
+  padding: 0 2px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.vocab-match-token:hover,
+.vocab-match-token[data-active='true'] {
+  background-color: #d6eadc;
+  border-bottom-style: solid;
+}
+
+.plain-word-token {
+  border-radius: 3px;
+  padding: 0 1px;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+}
+
+.plain-word-token:hover,
+.plain-word-token[data-active='true'] {
+  background-color: var(--bg-subtle);
+  border-bottom-color: var(--border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
