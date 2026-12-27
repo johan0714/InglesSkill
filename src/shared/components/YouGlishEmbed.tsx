@@ -52,6 +52,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
   const [totalResults, setTotalResults] = useState<number>(0);
   const [trackNumber, setTrackNumber] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [playerReady, setPlayerReady] = useState<boolean>(false);
   const [confirmedSpeed, setConfirmedSpeed] = useState<number>(1);
   const [speedNotice, setSpeedNotice] = useState<string | null>(null);
   const [reloadCounter, setReloadCounter] = useState<number>(0);
@@ -110,6 +111,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
     setTotalResults(0);
     setTrackNumber(0);
     setIsPlaying(false);
+    setPlayerReady(false);
 
     const startWidget = async () => {
       try {
@@ -126,7 +128,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
         host.appendChild(targetNode);
 
         const widget = new YG.Widget(widgetDomId, {
-          autoStart: 0,
+          autoStart: 1,
           components: YG_COMPONENTS.CAPTION,
           backgroundColor: '#FAFAF7',
           captionColor: '#1A1A1A',
@@ -157,6 +159,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
             },
             onPlayerReady: () => {
               if (cancelled) return;
+              setPlayerReady(true);
               try {
                 const currentSpeed = widget.getSpeed();
                 if (typeof currentSpeed === 'number' && currentSpeed > 0) {
@@ -391,11 +394,11 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
         </div>
       ) : null}
 
-      {/* Isolated imperative mount container for YG.Widget */}
+      {/* Isolated imperative mount container for YG.Widget (kept visible during loading so YouTube initializes cleanly) */}
       <div
         ref={hostRef}
         className={`w-full overflow-hidden rounded-[4px] ${
-          status === 'ready' ? 'block' : 'hidden'
+          status === 'loading' || status === 'ready' ? 'block min-h-[240px]' : 'hidden'
         }`}
       />
 
@@ -406,6 +409,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
             <span aria-live="polite">
               Ejemplo <strong className="text-[var(--ink)]">{trackNumber}</strong> de{' '}
               <strong className="text-[var(--ink)]">{totalResults}</strong>
+              {!playerReady ? ' · Preparando reproductor...' : ''}
             </span>
             {activeQuery !== initialQuery ? (
               <button
@@ -417,6 +421,14 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
               </button>
             ) : null}
           </div>
+
+          {!isPlaying ? (
+            <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+              Si el audio no comienza automáticamente por la política del navegador o un bloqueador
+              de anuncios, pulsa directamente sobre el reproductor de YouTube o desactiva el
+              silencio en el video.
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap items-center gap-1.5">
             <button
