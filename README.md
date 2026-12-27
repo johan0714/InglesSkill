@@ -13,7 +13,7 @@ Aplicación web progresiva (PWA) personal y 100 % local diseñada para hispanoha
 - Leer textos separados por párrafos y alternar entre mostrar u ocultar traducciones.
 - Vincular un video de **YouTube** a cada texto (desde la interfaz de Lectura o en el JSON) para escuchar y leer al mismo tiempo, con modo compacto/fijo, controles de estudio (`-5 s`, `+5 s`, velocidad), pausa automática al consultar palabras y sincronización opcional por marca de tiempo (`inicio`) en cada oración.
 - Escuchar oraciones completas y palabras con la API nativa `SpeechSynthesis`.
-- Consultar cualquier palabra o expresión dentro de su contexto real (con prioridad automática a expresiones multipalabra frente a palabras aisladas).
+- Consultar cualquier palabra o expresión dentro de su contexto real (con prioridad automática a expresiones multipalabra frente a palabras aisladas). Para palabras que no estén anotadas en el JSON importado, cuando hay conexión se consulta automáticamente un diccionario público en línea (*Free Dictionary API* + traducción orientativa vía *MyMemory*) mostrando significado, IPA y oraciones de ejemplo reales.
 - Consultar transcripciones fonéticas IPA cuando existan en el archivo importado (sin inventar datos faltantes).
 - Escuchar ejemplos reales de pronunciación mediante la integración oficial bajo demanda de **YouGlish**.
 - Explorar, filtrar y ordenar todo tu vocabulario por texto, nivel CEFR (`A1`–`C2`) y tipo.

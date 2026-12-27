@@ -3,10 +3,12 @@ import {
   Bookmark,
   BookmarkCheck,
   Info,
+  Loader2,
   Pause,
   Play,
   Square,
   Volume2,
+  WifiOff,
   X,
   Youtube,
 } from 'lucide-react';
@@ -15,7 +17,12 @@ import {
   type DifficultWordRecord,
   type VerbRecord,
 } from '../../types/domain';
+import {
+  lookupOnlineDictionary,
+  type DictionaryLookupResult,
+} from '../../services/dictionary';
 import { useAppData } from '../context/AppDataContext';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { EditorialButton } from './ui/EditorialButton';
 import { MetaPill } from './ui/MetaPill';
 
@@ -56,6 +63,8 @@ interface ContextPanelProps {
   onClose: () => void;
 }
 
+type DictionaryState = 'idle' | 'loading' | 'ready' | 'not-found' | 'offline';
+
 export function ContextPanel({
   target,
   triggerElement = null,
@@ -64,8 +73,11 @@ export function ContextPanel({
   onClose,
 }: ContextPanelProps) {
   const { findDifficultMatch, markAsDifficult, unmarkDifficult, showNotice } = useAppData();
+  const isOnline = useOnlineStatus();
   const [showYouGlish, setShowYouGlish] = useState(false);
   const [savingDifficult, setSavingDifficult] = useState(false);
+  const [dictState, setDictState] = useState<DictionaryState>('idle');
+  const [dictResult, setDictResult] = useState<DictionaryLookupResult | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const prevTargetRef = useRef<ContextPanelTarget | null>(null);
 
@@ -78,6 +90,48 @@ export function ContextPanel({
   useEffect(() => {
     setShowYouGlish(false);
   }, [targetKey]);
+
+  // Automatic online dictionary lookup for words not present in imported JSON
+  useEffect(() => {
+    if (!target || target.kind !== 'unknown') {
+      setDictState('idle');
+      setDictResult(null);
+      return;
+    }
+
+    if (!isOnline) {
+      setDictState('offline');
+      setDictResult(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+    setDictState('loading');
+    setDictResult(null);
+
+    void lookupOnlineDictionary(target.word, controller.signal)
+      .then((result) => {
+        if (cancelled) return;
+        if (result) {
+          setDictResult(result);
+          setDictState('ready');
+        } else {
+          setDictResult(null);
+          setDictState('not-found');
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setDictResult(null);
+        setDictState('not-found');
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [target, isOnline]);
 
   useEffect(() => {
     if (target) {
@@ -134,9 +188,10 @@ export function ContextPanel({
           oracionId: target.oracionId,
           palabra: target.word,
           oracionOriginal: target.oracionOriginal,
-          traduccion: '',
+          traduccion: dictResult?.translationEs ?? '',
           tipo: null,
           nivel: null,
+          ipa: dictResult?.ipa,
         });
       }
     } catch (err) {
@@ -172,21 +227,43 @@ export function ContextPanel({
             >
               {displayTerm}
             </h2>
-            {target.kind === 'verb' ? (
-              <p className="mt-1.5 text-[1.05rem] font-medium text-[var(--olive)]">
-                {target.verb.es}
-              </p>
-            ) : null}
 
             {target.kind === 'verb' ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <MetaPill tone="neutral">{VOCAB_TYPE_LABELS[target.verb.tipo]}</MetaPill>
-                <MetaPill tone="olive">Nivel {target.verb.nivel}</MetaPill>
-                <span className="font-mono text-xs text-[var(--ink-muted)]">
-                  {target.verb.ipa ? target.verb.ipa : 'No disponible'}
-                </span>
-              </div>
-            ) : null}
+              <>
+                <p className="mt-1.5 text-[1.05rem] font-medium text-[var(--olive)]">
+                  {target.verb.es}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <MetaPill tone="neutral">{VOCAB_TYPE_LABELS[target.verb.tipo]}</MetaPill>
+                  <MetaPill tone="olive">Nivel {target.verb.nivel}</MetaPill>
+                  <span className="font-mono text-xs text-[var(--ink-muted)]">
+                    {target.verb.ipa ? target.verb.ipa : 'No disponible'}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                {dictResult?.translationEs ? (
+                  <p className="mt-1.5 text-[1.05rem] font-medium text-[var(--olive)]">
+                    {dictResult.translationEs}
+                  </p>
+                ) : null}
+
+                {dictState === 'ready' && dictResult ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <MetaPill tone="neutral">Diccionario en línea</MetaPill>
+                    {dictResult.resolvedWord.toLowerCase() !== target.word.toLowerCase() ? (
+                      <MetaPill tone="olive">Forma base: {dictResult.resolvedWord}</MetaPill>
+                    ) : null}
+                    {dictResult.ipa ? (
+                      <span className="font-mono text-xs text-[var(--ink-muted)]">
+                        {dictResult.ipa}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
 
           <button
@@ -202,21 +279,110 @@ export function ContextPanel({
 
         {/* Body */}
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+          {/* Unknown word online dictionary lookup */}
           {target.kind === 'unknown' ? (
-            <div
-              role="note"
-              className="flex items-start gap-2.5 rounded-[6px] bg-[var(--bg-paper)] p-4 text-sm leading-relaxed text-[var(--ink-secondary)]"
-            >
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
-              <p>
-                No existe una traducción importada para esta palabra en el texto actual. Puedes
-                escuchar su pronunciación o guardarla en palabras difíciles para repasarla más
-                tarde.
-              </p>
+            <div className="space-y-4">
+              {dictState === 'loading' ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-center gap-2.5 rounded-[6px] bg-[var(--bg-paper)] px-4 py-3 text-xs text-[var(--ink-secondary)]"
+                >
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--olive)]" aria-hidden="true" />
+                  <span>
+                    No existe una traducción importada en el texto. Buscando significado y ejemplos
+                    en el diccionario...
+                  </span>
+                </div>
+              ) : null}
+
+              {dictState === 'offline' ? (
+                <div
+                  role="note"
+                  className="flex items-start gap-2.5 rounded-[6px] bg-[var(--bg-paper)] p-4 text-sm leading-relaxed text-[var(--ink-secondary)]"
+                >
+                  <WifiOff
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--attention)]"
+                    aria-hidden="true"
+                  />
+                  <p>
+                    No existe una traducción importada para esta palabra en el texto actual.
+                    Conéctate a internet para consultar definiciones y ejemplos del diccionario en
+                    línea.
+                  </p>
+                </div>
+              ) : null}
+
+              {dictState === 'not-found' ? (
+                <div
+                  role="note"
+                  className="flex items-start gap-2.5 rounded-[6px] bg-[var(--bg-paper)] p-4 text-sm leading-relaxed text-[var(--ink-secondary)]"
+                >
+                  <Info
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                    aria-hidden="true"
+                  />
+                  <p>
+                    No existe una traducción importada para esta palabra en el texto actual y no se
+                    encontraron entradas en el diccionario en línea. Puedes escuchar su
+                    pronunciación o guardarla en palabras difíciles.
+                  </p>
+                </div>
+              ) : null}
+
+              {dictState === 'ready' && dictResult ? (
+                <>
+                  {dictResult.meanings.length > 0 ? (
+                    <div className="space-y-4">
+                      <h3 className="font-sans text-[12px] font-medium text-[var(--ink-muted)]">
+                        Significado (diccionario)
+                      </h3>
+                      <div className="space-y-4">
+                        {dictResult.meanings.map((group) => (
+                          <div key={group.partOfSpeech} className="space-y-1.5">
+                            <p className="text-xs font-medium text-[var(--olive)]">
+                              {group.partOfSpeechEs}
+                            </p>
+                            <ul className="space-y-1.5 pl-4 list-disc text-[0.93rem] leading-[1.65] text-[var(--ink)]">
+                              {group.definitions.map((def, idx) => (
+                                <li key={idx}>{def.definition}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {dictResult.examples.length > 0 ? (
+                    <div className="border-t border-[var(--hairline)] pt-5">
+                      <h3 className="font-sans text-[12px] font-medium text-[var(--ink-muted)]">
+                        Oraciones de ejemplo
+                      </h3>
+                      <ul className="mt-2.5 space-y-2.5">
+                        {dictResult.examples.map((example, idx) => (
+                          <li
+                            key={idx}
+                            className="border-l border-[var(--hairline-strong)] pl-3.5 text-[0.92rem] leading-relaxed text-[var(--ink-secondary)]"
+                          >
+                            {example}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  <p className="text-[11.5px] leading-relaxed text-[var(--ink-muted)]">
+                    No existe una traducción importada en el texto; esta definición orientativa
+                    proviene de {dictResult.sourceLabel}. Comprueba siempre el sentido dentro de la
+                    oración original.
+                  </p>
+                </>
+              ) : null}
             </div>
           ) : null}
 
-          <div>
+          <div className={target.kind === 'unknown' ? 'border-t border-[var(--hairline)] pt-5' : ''}>
             <h3 className="font-sans text-[12px] font-medium text-[var(--ink-muted)]">
               Oración original
             </h3>
@@ -337,7 +503,7 @@ export function ContextPanel({
             ) : null}
           </div>
 
-          {target.kind === 'verb' && renderYouGlish ? (
+          {renderYouGlish ? (
             <div className="border-t border-[var(--hairline)] pt-5">
               {!showYouGlish ? (
                 <EditorialButton
