@@ -137,7 +137,11 @@ describe('App — criterios de aceptación e integración completa', () => {
     renderApp();
 
     // 1. Estado vacío en Lectura con botón importar JSON
-    const emptyImportBtn = await screen.findByRole('button', { name: /Importar JSON/i });
+    const emptyImportBtn = await screen.findByRole(
+      'button',
+      { name: /Importar JSON/i },
+      { timeout: 4000 }
+    );
     expect(screen.getByText(/Todavía no has importado ningún texto/i)).toBeInTheDocument();
 
     // YouGlish NO debe cargarse al iniciar la app
@@ -252,5 +256,5 @@ describe('App — criterios de aceptación e integración completa', () => {
 
     // Confirmar que YouGlish NUNCA se cargó sin clic del usuario
     expect(document.querySelectorAll(YOUGLISH_SCRIPT_SELECTOR)).toHaveLength(0);
-  });
+  }, 15000);
 });

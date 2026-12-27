@@ -10,6 +10,7 @@ import {
 import {
   addText,
   clearAllData,
+  clearTextSentenceInicios,
   deleteDifficultWord,
   deleteText,
   loadAllData,
@@ -19,6 +20,7 @@ import {
   saveDifficultWord,
   saveSettings,
   updateDifficultWordNote,
+  updateSentenceInicio,
   updateTextYouTubeUrl,
   type SaveDifficultWordInput,
 } from '../../database/repositories';
@@ -60,6 +62,8 @@ interface AppDataContextValue {
   ) => Promise<{ text: TextRecord; preservedDifficultCount: number }>;
   removeText: (targetTextId: string) => Promise<{ preservedDifficultCount: number }>;
   setTextYouTubeUrl: (textoId: string, youtubeUrl: string | null) => Promise<TextRecord>;
+  setSentenceInicio: (sentenceId: string, inicio: number | null) => Promise<SentenceRecord>;
+  clearTextSyncMarks: (textoId: string) => Promise<void>;
   markAsDifficult: (
     input: SaveDifficultWordInput
   ) => Promise<{ record: DifficultWordRecord; created: boolean }>;
@@ -215,6 +219,27 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [showNotice]
   );
 
+  const setSentenceInicio = useCallback(
+    async (sentenceId: string, inicio: number | null) => {
+      const updated = await updateSentenceInicio(sentenceId, inicio);
+      setSentences((prev) => prev.map((s) => (s.id === sentenceId ? updated : s)));
+      return updated;
+    },
+    []
+  );
+
+  const clearTextSyncMarks = useCallback(
+    async (textoId: string) => {
+      const updated = await clearTextSentenceInicios(textoId);
+      if (updated.length > 0) {
+        const byId = new Map(updated.map((s) => [s.id, s]));
+        setSentences((prev) => prev.map((s) => byId.get(s.id) ?? s));
+        showNotice('Se limpiaron las marcas de sincronización de este texto.');
+      }
+    },
+    [showNotice]
+  );
+
   const markAsDifficult = useCallback(
     async (input: SaveDifficultWordInput) => {
       const result = await saveDifficultWord(input);
@@ -324,6 +349,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       replaceExistingText,
       removeText,
       setTextYouTubeUrl,
+      setSentenceInicio,
+      clearTextSyncMarks,
       markAsDifficult,
       unmarkDifficult,
       editDifficultNote,
@@ -351,6 +378,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       replaceExistingText,
       removeText,
       setTextYouTubeUrl,
+      setSentenceInicio,
+      clearTextSyncMarks,
       markAsDifficult,
       unmarkDifficult,
       editDifficultNote,

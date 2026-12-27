@@ -53,7 +53,7 @@ export function AppLayout({
       </a>
 
       <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--bg-paper)]/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3.5 md:px-8 lg:py-0">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 md:px-8 lg:py-0">
           {/* Distinctive Editorial Typographic Brand (no generic square SaaS icon) */}
           <div className="flex shrink-0 items-center gap-3 lg:py-3.5">
             <span
@@ -150,7 +150,7 @@ export function AppLayout({
           aria-label="Navegación tableta"
           className="hidden border-t border-[var(--hairline)] bg-[var(--bg-paper)] px-8 md:flex lg:hidden"
         >
-          <div className="mx-auto flex w-full max-w-5xl items-center gap-7">
+          <div className="mx-auto flex w-full max-w-6xl items-center gap-7">
             {NAV_ITEMS.map((item) => {
               const isActive = activeSection === item.id;
               return (
@@ -193,7 +193,7 @@ export function AppLayout({
             aria-live="polite"
             className="border-t border-[var(--olive-border)] bg-[var(--olive-soft)] px-5 py-2.5 text-[13px] text-[var(--ink)]"
           >
-            <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-2">
                 <RefreshCw className="h-3.5 w-3.5 text-[var(--olive)]" aria-hidden="true" />
                 Hay una nueva versión disponible de la aplicación.
@@ -208,7 +208,9 @@ export function AppLayout({
 
       <main
         id="contenido-principal"
-        className="mx-auto w-full max-w-5xl px-5 py-8 md:px-8 md:py-12"
+        className={`mx-auto w-full px-5 py-8 md:px-8 md:py-12 ${
+          activeSection === 'lectura' ? 'max-w-6xl' : 'max-w-5xl'
+        }`}
       >
         {dbError ? (
           <div

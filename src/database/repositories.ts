@@ -305,6 +305,59 @@ export async function updateTextYouTubeUrl(
   );
 }
 
+export async function updateSentenceInicio(
+  sentenceId: string,
+  inicio: number | null
+): Promise<SentenceRecord> {
+  return runTransaction(
+    [STORES.SENTENCES],
+    'readwrite',
+    async (tx) => {
+      const store = tx.objectStore(STORES.SENTENCES);
+      const current = await promisifyRequest<SentenceRecord | undefined>(
+        store.get(sentenceId),
+        'No se encontró la oración seleccionada'
+      );
+      if (!current) {
+        throw new Error('La oración seleccionada ya no existe.');
+      }
+      const updated: SentenceRecord = { ...current };
+      if (typeof inicio === 'number' && Number.isFinite(inicio) && inicio >= 0) {
+        updated.inicio = Math.round(inicio * 100) / 100;
+      } else {
+        delete updated.inicio;
+      }
+      await promisifyRequest(store.put(updated), 'No se pudo actualizar la marca de tiempo');
+      return updated;
+    },
+    'No se pudo guardar la sincronización de la oración'
+  );
+}
+
+export async function clearTextSentenceInicios(textoId: string): Promise<SentenceRecord[]> {
+  return runTransaction(
+    [STORES.SENTENCES],
+    'readwrite',
+    async (tx) => {
+      const store = tx.objectStore(STORES.SENTENCES);
+      const matching = await promisifyRequest<SentenceRecord[]>(
+        store.index('by_textoId').getAll(textoId),
+        'No se pudieron consultar las oraciones del texto'
+      );
+      const updatedList: SentenceRecord[] = [];
+      for (const sentence of matching) {
+        if (sentence.inicio === undefined) continue;
+        const cleaned: SentenceRecord = { ...sentence };
+        delete cleaned.inicio;
+        await promisifyRequest(store.put(cleaned), 'No se pudo limpiar la marca de tiempo');
+        updatedList.push(cleaned);
+      }
+      return updatedList;
+    },
+    'No se pudieron borrar las marcas de sincronización'
+  );
+}
+
 export interface SaveDifficultWordInput {
   textoId: string | null;
   oracionId: string | null;

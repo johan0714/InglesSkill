@@ -1,4 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
+import {
+  computeWordKaraokeSlices,
+  getWordKaraokeStatus,
+} from '../../services/karaoke-sync';
 import type { VerbRecord } from '../../types/domain';
 import {
   segmentSentenceWithVocabulary,
@@ -17,6 +21,8 @@ interface InteractiveSentenceProps {
   text: string;
   verbs: VerbRecord[];
   activeSelection?: ActiveSelectionMarker | null;
+  /** Normalized progress [0..1] when this sentence is currently being spoken in karaoke mode. */
+  karaokeProgress?: number | null;
   isSavedTerm?: (term: string) => boolean;
   onSelectVerb: (segment: MatchedExpressionSegment, triggerEl: HTMLElement) => void;
   onSelectPlainWord: (segment: PlainWordSegment, triggerEl: HTMLElement) => void;
@@ -27,14 +33,20 @@ export function InteractiveSentence({
   text,
   verbs,
   activeSelection = null,
+  karaokeProgress = null,
   isSavedTerm,
   onSelectVerb,
   onSelectPlainWord,
 }: InteractiveSentenceProps) {
   const segments = useMemo(() => segmentSentenceWithVocabulary(text, verbs), [text, verbs]);
+  const karaokeActive = typeof karaokeProgress === 'number';
+  const wordSlices = useMemo(
+    () => (karaokeActive ? computeWordKaraokeSlices(text) : []),
+    [karaokeActive, text]
+  );
 
   return (
-    <p className="text-[1.15rem] leading-[1.82] tracking-[-0.006em] text-[var(--ink)] break-words sm:text-[1.2rem]">
+    <p className="text-[1.12rem] leading-[1.82] tracking-[-0.006em] text-[var(--ink)] break-words sm:text-[1.18rem]">
       {segments.map((seg) => {
         if (seg.type === 'separator') {
           return <span key={`sep-${seg.start}`}>{seg.text}</span>;
@@ -48,7 +60,7 @@ export function InteractiveSentence({
 
         if (seg.type === 'match') {
           const saved = isSavedTerm ? isSavedTerm(seg.verb.verbo) : false;
-          const parts: { key: string; text: string; isWord: boolean }[] = [];
+          const parts: { key: string; text: string; isWord: boolean; wordIndex?: number }[] = [];
           let cursor = seg.start;
           for (const w of seg.words) {
             if (w.start > cursor) {
@@ -62,6 +74,7 @@ export function InteractiveSentence({
               key: `mw-${w.wordIndex}`,
               text: w.text,
               isWord: true,
+              wordIndex: w.wordIndex,
             });
             cursor = w.end;
           }
@@ -88,20 +101,43 @@ export function InteractiveSentence({
               }
               className={`${saved ? 'saved-word-token' : 'vocab-match-token'} text-left font-normal`}
             >
-              {parts.map((part) =>
-                part.isWord ? (
-                  <span key={part.key} data-expr-word="true">
+              {parts.map((part) => {
+                if (!part.isWord) {
+                  return <span key={part.key}>{part.text}</span>;
+                }
+                const kw =
+                  karaokeActive && part.wordIndex !== undefined
+                    ? getWordKaraokeStatus(wordSlices, part.wordIndex, karaokeProgress)
+                    : null;
+                const kwStyle =
+                  kw?.state === 'current'
+                    ? ({ '--karaoke-fill': `${Math.round(kw.fillPercent)}%` } as CSSProperties)
+                    : undefined;
+                return (
+                  <span
+                    key={part.key}
+                    data-expr-word="true"
+                    data-karaoke={kw?.state}
+                    style={kwStyle}
+                    className={kw ? 'karaoke-word' : undefined}
+                  >
                     {part.text}
                   </span>
-                ) : (
-                  <span key={part.key}>{part.text}</span>
-                )
-              )}
+                );
+              })}
             </button>
           );
         }
 
         const plainSaved = isSavedTerm ? isSavedTerm(seg.text) : false;
+        const kw = karaokeActive
+          ? getWordKaraokeStatus(wordSlices, seg.wordIndex, karaokeProgress)
+          : null;
+        const kwStyle =
+          kw?.state === 'current'
+            ? ({ '--karaoke-fill': `${Math.round(kw.fillPercent)}%` } as CSSProperties)
+            : undefined;
+
         return (
           <button
             key={`w-${seg.start}-${seg.end}`}
@@ -116,7 +152,13 @@ export function InteractiveSentence({
             }
             className={`${plainSaved ? 'saved-word-token' : 'plain-word-token'} text-left font-normal`}
           >
-            {seg.text}
+            {kw ? (
+              <span data-karaoke={kw.state} style={kwStyle} className="karaoke-word">
+                {seg.text}
+              </span>
+            ) : (
+              seg.text
+            )}
           </button>
         );
       })}

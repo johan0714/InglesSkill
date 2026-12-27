@@ -9,7 +9,9 @@ import {
 } from 'react';
 import {
   AlertCircle,
+  Columns2,
   ExternalLink,
+  ListVideo,
   Loader2,
   Maximize2,
   Minimize2,
@@ -20,10 +22,14 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  Rows2,
+  Sparkles,
+  Timer,
   Trash2,
   WifiOff,
   Youtube,
 } from 'lucide-react';
+import type { KaraokeSyncMode } from '../../services/karaoke-sync';
 import {
   buildYouTubeExternalUrl,
   describeYouTubeErrorCode,
@@ -40,12 +46,32 @@ export interface YouTubeStudyPlayerHandle {
   pauseForLookup: () => boolean;
   resumeAfterLookup: () => void;
   seekToAndPlay: (seconds: number) => void;
+  getCurrentTime: () => number;
+}
+
+export interface YouTubePlaybackMeta {
+  isPlaying: boolean;
+  duration: number;
+  currentTime: number;
 }
 
 interface YouTubeStudyPlayerProps {
   youtubeUrl: string;
   hasSyncedSentences: boolean;
+  layoutMode?: 'split' | 'stacked';
+  onToggleLayoutMode?: () => void;
+  karaokeEnabled?: boolean;
+  onToggleKaraoke?: () => void;
+  followVideo?: boolean;
+  onToggleFollowVideo?: () => void;
+  syncMode?: KaraokeSyncMode;
+  syncEditing?: boolean;
+  onToggleSyncEditing?: () => void;
+  anchoredCount?: number;
+  totalSentences?: number;
+  onClearSyncMarks?: () => void;
   onTimeUpdate?: (seconds: number) => void;
+  onPlaybackMetaChange?: (meta: YouTubePlaybackMeta) => void;
   onEditLink: () => void;
   onRemoveLink: () => void;
 }
@@ -56,7 +82,26 @@ type PlayerUiStatus = 'loading' | 'ready' | 'error' | 'offline';
 
 export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeStudyPlayerProps>(
   function YouTubeStudyPlayer(
-    { youtubeUrl, hasSyncedSentences, onTimeUpdate, onEditLink, onRemoveLink },
+    {
+      youtubeUrl,
+      hasSyncedSentences,
+      layoutMode = 'stacked',
+      onToggleLayoutMode,
+      karaokeEnabled = true,
+      onToggleKaraoke,
+      followVideo = true,
+      onToggleFollowVideo,
+      syncMode = 'estimated',
+      syncEditing = false,
+      onToggleSyncEditing,
+      anchoredCount = 0,
+      totalSentences = 0,
+      onClearSyncMarks,
+      onTimeUpdate,
+      onPlaybackMetaChange,
+      onEditLink,
+      onRemoveLink,
+    },
     ref
   ) {
     const isOnline = useOnlineStatus();
@@ -77,14 +122,25 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
     const hostRef = useRef<HTMLDivElement | null>(null);
     const playerRef = useRef<YTPlayerInstance | null>(null);
     const isPlayingRef = useRef(false);
+    const durationRef = useRef(0);
+    const currentTimeRef = useRef(0);
     const autoPauseRef = useRef(true);
     const pausedByLookupRef = useRef(false);
     const pendingSeekRef = useRef<number | null>(null);
     const onTimeUpdateRef = useRef(onTimeUpdate);
+    const onPlaybackMetaChangeRef = useRef(onPlaybackMetaChange);
 
     useEffect(() => {
       isPlayingRef.current = isPlaying;
     }, [isPlaying]);
+
+    useEffect(() => {
+      durationRef.current = duration;
+    }, [duration]);
+
+    useEffect(() => {
+      currentTimeRef.current = currentTime;
+    }, [currentTime]);
 
     useEffect(() => {
       autoPauseRef.current = autoPauseOnLookup;
@@ -93,6 +149,18 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
     useEffect(() => {
       onTimeUpdateRef.current = onTimeUpdate;
     }, [onTimeUpdate]);
+
+    useEffect(() => {
+      onPlaybackMetaChangeRef.current = onPlaybackMetaChange;
+    }, [onPlaybackMetaChange]);
+
+    const emitMeta = useCallback((nextPlaying: boolean, nextDuration: number, nextTime: number) => {
+      onPlaybackMetaChangeRef.current?.({
+        isPlaying: nextPlaying,
+        duration: nextDuration,
+        currentTime: nextTime,
+      });
+    }, []);
 
     const destroyPlayer = useCallback(() => {
       if (playerRef.current) {
@@ -146,14 +214,30 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
           try {
             player.seekTo(safe, true);
             player.playVideo();
+            currentTimeRef.current = safe;
             setCurrentTime(safe);
             onTimeUpdateRef.current?.(safe);
+            emitMeta(true, durationRef.current, safe);
           } catch {
             pendingSeekRef.current = safe;
           }
         },
+        getCurrentTime: () => {
+          const player = playerRef.current;
+          if (player) {
+            try {
+              const sec = player.getCurrentTime();
+              if (Number.isFinite(sec) && sec >= 0) {
+                return sec;
+              }
+            } catch {
+              // fallback to tracked state
+            }
+          }
+          return currentTimeRef.current;
+        },
       }),
-      []
+      [emitMeta]
     );
 
     useEffect(() => {
@@ -161,6 +245,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
         destroyPlayer();
         setStatus('error');
         setErrorMessage('El enlace de YouTube guardado no es válido.');
+        emitMeta(false, 0, 0);
         return;
       }
 
@@ -169,6 +254,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
         setStatus('offline');
         setErrorMessage(null);
         setIsPlaying(false);
+        emitMeta(false, 0, 0);
         return;
       }
 
@@ -178,6 +264,9 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
       setIsPlaying(false);
       setCurrentTime(0);
       setDuration(0);
+      currentTimeRef.current = 0;
+      durationRef.current = 0;
+      emitMeta(false, 0, 0);
 
       const mountPlayer = async () => {
         try {
@@ -210,9 +299,14 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                 if (cancelled) return;
                 playerRef.current = ev.target;
                 setStatus('ready');
+                let nextDur = 0;
                 try {
                   const dur = ev.target.getDuration();
-                  if (Number.isFinite(dur) && dur > 0) setDuration(dur);
+                  if (Number.isFinite(dur) && dur > 0) {
+                    nextDur = dur;
+                    durationRef.current = dur;
+                    setDuration(dur);
+                  }
                   const rate = ev.target.getPlaybackRate();
                   if (Number.isFinite(rate) && rate > 0) setPlaybackRate(rate);
                   const rates = ev.target.getAvailablePlaybackRates();
@@ -220,14 +314,18 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                 } catch {
                   // ignore query error
                 }
+                emitMeta(false, nextDur, currentTimeRef.current);
+
                 if (pendingSeekRef.current !== null) {
                   const targetSec = pendingSeekRef.current;
                   pendingSeekRef.current = null;
                   try {
                     ev.target.seekTo(targetSec, true);
                     ev.target.playVideo();
+                    currentTimeRef.current = targetSec;
                     setCurrentTime(targetSec);
                     onTimeUpdateRef.current?.(targetSec);
+                    emitMeta(true, nextDur, targetSec);
                   } catch {
                     // ignore
                   }
@@ -236,16 +334,31 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
               onStateChange: (ev) => {
                 if (cancelled) return;
                 const playingNow = ev.data === YT.PlayerState.PLAYING;
+                isPlayingRef.current = playingNow;
                 setIsPlaying(playingNow);
+                let nextDur = durationRef.current;
+                let nextTime = currentTimeRef.current;
+                try {
+                  const dur = ev.target.getDuration();
+                  if (Number.isFinite(dur) && dur > 0) {
+                    nextDur = dur;
+                    durationRef.current = dur;
+                    setDuration(dur);
+                  }
+                  const sec = ev.target.getCurrentTime();
+                  if (Number.isFinite(sec) && sec >= 0) {
+                    nextTime = sec;
+                    currentTimeRef.current = sec;
+                    setCurrentTime(sec);
+                  }
+                } catch {
+                  // ignore
+                }
                 if (playingNow) {
                   pausedByLookupRef.current = false;
-                  try {
-                    const dur = ev.target.getDuration();
-                    if (Number.isFinite(dur) && dur > 0) setDuration(dur);
-                  } catch {
-                    // ignore
-                  }
                 }
+                onTimeUpdateRef.current?.(nextTime);
+                emitMeta(playingNow, nextDur, nextTime);
               },
               onPlaybackRateChange: (ev) => {
                 if (cancelled) return;
@@ -258,6 +371,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                 setIsPlaying(false);
                 setStatus('error');
                 setErrorMessage(describeYouTubeErrorCode(ev.data));
+                emitMeta(false, durationRef.current, currentTimeRef.current);
               },
             },
           });
@@ -271,6 +385,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
               ? err.message
               : 'No se pudo cargar el reproductor de YouTube.'
           );
+          emitMeta(false, 0, 0);
         }
       };
 
@@ -280,20 +395,30 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
         cancelled = true;
         destroyPlayer();
       };
-    }, [videoId, isOnline, reloadTick, destroyPlayer]);
+    }, [videoId, isOnline, reloadTick, destroyPlayer, emitMeta]);
 
     useEffect(() => {
       if (!isPlaying || status !== 'ready') return;
 
-      const intervalMs = hasSyncedSentences ? 350 : 900;
+      // Smooth 80ms cadence when karaoke highlighting is active; lighter cadence otherwise
+      const intervalMs = karaokeEnabled || hasSyncedSentences ? 80 : 600;
       const timer = window.setInterval(() => {
         const player = playerRef.current;
         if (!player) return;
         try {
           const sec = player.getCurrentTime();
           if (Number.isFinite(sec) && sec >= 0) {
+            currentTimeRef.current = sec;
             setCurrentTime(sec);
             onTimeUpdateRef.current?.(sec);
+          }
+          if (durationRef.current <= 0) {
+            const dur = player.getDuration();
+            if (Number.isFinite(dur) && dur > 0) {
+              durationRef.current = dur;
+              setDuration(dur);
+              emitMeta(true, dur, currentTimeRef.current);
+            }
           }
         } catch {
           // ignore transient poll errors
@@ -301,7 +426,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
       }, intervalMs);
 
       return () => window.clearInterval(timer);
-    }, [isPlaying, status, hasSyncedSentences]);
+    }, [isPlaying, status, karaokeEnabled, hasSyncedSentences, emitMeta]);
 
     const handleTogglePlay = () => {
       const player = playerRef.current;
@@ -325,8 +450,10 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
         const now = player.getCurrentTime();
         const next = Math.max(0, (Number.isFinite(now) ? now : currentTime) + deltaSeconds);
         player.seekTo(next, true);
+        currentTimeRef.current = next;
         setCurrentTime(next);
         onTimeUpdateRef.current?.(next);
+        emitMeta(isPlayingRef.current, durationRef.current, next);
       } catch {
         // ignore
       }
@@ -343,18 +470,30 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
     };
 
     const externalUrl = videoId ? buildYouTubeExternalUrl(videoId, currentTime) : youtubeUrl;
+    const isSplit = layoutMode === 'split';
+
+    const syncStatusLabel =
+      syncMode === 'exact'
+        ? 'Sincronizado'
+        : syncMode === 'hybrid'
+          ? `Ajustado (${anchoredCount})`
+          : 'Ritmo estimado';
+
+    const stickyClass = isSplit
+      ? pinned
+        ? 'sticky top-[62px] z-20 editorial-sticky-shadow md:top-[114px] lg:static lg:z-auto lg:shadow-none'
+        : ''
+      : pinned
+        ? 'sticky top-[62px] z-20 editorial-sticky-shadow md:top-[114px] lg:top-[68px]'
+        : '';
 
     return (
       <section
         aria-label="Reproductor de estudio de YouTube"
-        className={`mt-6 rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-surface)] ${
-          pinned
-            ? 'sticky top-[62px] z-20 editorial-sticky-shadow md:top-[114px] lg:top-[68px]'
-            : ''
-        }`}
+        className={`${isSplit ? 'mt-0' : 'mt-6'} rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-surface)] ${stickyClass}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-2.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink)]">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[var(--ink)]">
             <Youtube className="h-4 w-4 shrink-0 text-[var(--attention)]" aria-hidden="true" />
             <span>Video de estudio</span>
             {status === 'ready' && duration > 0 ? (
@@ -365,6 +504,33 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
           </div>
 
           <div className="flex flex-wrap items-center gap-1">
+            {onToggleLayoutMode ? (
+              <EditorialButton
+                variant={isSplit ? 'subtle' : 'ghost'}
+                size="sm"
+                onClick={onToggleLayoutMode}
+                aria-pressed={isSplit}
+                aria-label={
+                  isSplit
+                    ? 'Cambiar a vista vertical con el video arriba del texto'
+                    : 'Ver el video lado a lado junto al texto'
+                }
+                className="!hidden !h-7 !px-2 lg:!inline-flex"
+              >
+                {isSplit ? (
+                  <>
+                    <Rows2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Arriba</span>
+                  </>
+                ) : (
+                  <>
+                    <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Lado a lado</span>
+                  </>
+                )}
+              </EditorialButton>
+            ) : null}
+
             {status === 'ready' || status === 'loading' ? (
               <>
                 <EditorialButton
@@ -373,7 +539,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                   onClick={() => setCompact((c) => !c)}
                   aria-pressed={compact}
                   aria-label={compact ? 'Expandir video de YouTube' : 'Compactar video de YouTube'}
-                  className="!h-7 !px-2"
+                  className={`!h-7 !px-2 ${isSplit ? 'lg:!hidden' : ''}`}
                 >
                   {compact ? (
                     <>
@@ -398,7 +564,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                       ? 'Desfijar reproductor al desplazarse'
                       : 'Fijar reproductor arriba al desplazarse'
                   }
-                  className="!h-7 !px-2"
+                  className={`!h-7 !px-2 ${isSplit ? 'lg:!hidden' : ''}`}
                 >
                   {pinned ? (
                     <Pin className="h-3.5 w-3.5" aria-hidden="true" />
@@ -478,14 +644,20 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
             className={
               status === 'loading' || status === 'ready'
                 ? compact
-                  ? 'flex flex-wrap items-center gap-3.5'
+                  ? isSplit
+                    ? 'flex flex-wrap items-center gap-3.5 lg:block lg:space-y-3'
+                    : 'flex flex-wrap items-center gap-3.5'
                   : 'space-y-3'
                 : 'hidden'
             }
           >
             <div
               className={`relative overflow-hidden rounded-[4px] bg-[#1c1d19] ${
-                compact ? 'w-28 shrink-0 aspect-video' : 'w-full aspect-video max-h-[340px]'
+                compact
+                  ? isSplit
+                    ? 'w-28 shrink-0 aspect-video lg:w-full lg:max-h-[340px]'
+                    : 'w-28 shrink-0 aspect-video'
+                  : 'w-full aspect-video max-h-[340px]'
               }`}
             >
               <div ref={hostRef} className="h-full w-full" />
@@ -496,7 +668,11 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                   className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--bg-paper)]/92 text-xs text-[var(--ink-secondary)]"
                 >
                   <Loader2 className="h-4 w-4 animate-spin text-[var(--olive)]" aria-hidden="true" />
-                  {!compact ? <span>Cargando reproductor de YouTube...</span> : null}
+                  {!compact ? (
+                    <span>Cargando reproductor de YouTube...</span>
+                  ) : isSplit ? (
+                    <span className="hidden lg:inline">Cargando reproductor de YouTube...</span>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -557,7 +733,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                           onClick={() => handleRateChange(rate)}
                           aria-pressed={active}
                           aria-label={`Velocidad ${rate}x en YouTube`}
-                          className={`h-8 rounded-[6px] px-2.5 text-xs font-medium tabular-nums ${
+                          className={`h-8 rounded-[6px] px-2 text-xs font-medium tabular-nums ${
                             active
                               ? 'bg-[var(--olive-soft)] text-[var(--olive)]'
                               : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
@@ -570,6 +746,102 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                   </div>
                 </div>
 
+                {/* Karaoke & Sync Controls */}
+                {onToggleKaraoke || onToggleFollowVideo || onToggleSyncEditing ? (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--hairline)] pt-2.5">
+                    {onToggleKaraoke ? (
+                      <EditorialButton
+                        variant={karaokeEnabled ? 'subtle' : 'ghost'}
+                        size="sm"
+                        onClick={onToggleKaraoke}
+                        aria-pressed={karaokeEnabled}
+                        aria-label={
+                          karaokeEnabled
+                            ? 'Desactivar resaltado karaoke del texto'
+                            : 'Activar resaltado karaoke del texto'
+                        }
+                        className="!h-7 !px-2"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Karaoke</span>
+                      </EditorialButton>
+                    ) : null}
+
+                    {onToggleFollowVideo && karaokeEnabled ? (
+                      <EditorialButton
+                        variant={followVideo ? 'subtle' : 'ghost'}
+                        size="sm"
+                        onClick={onToggleFollowVideo}
+                        aria-pressed={followVideo}
+                        aria-label={
+                          followVideo
+                            ? 'Desactivar desplazamiento automático del texto'
+                            : 'Activar desplazamiento automático siguiendo el video'
+                        }
+                        className="!h-7 !px-2"
+                      >
+                        <ListVideo className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Seguir texto</span>
+                      </EditorialButton>
+                    ) : null}
+
+                    {onToggleSyncEditing && karaokeEnabled ? (
+                      <EditorialButton
+                        variant={syncEditing ? 'secondary' : 'ghost'}
+                        size="sm"
+                        onClick={onToggleSyncEditing}
+                        aria-pressed={syncEditing}
+                        aria-label={
+                          syncEditing
+                            ? 'Cerrar ajuste manual de sincronización'
+                            : 'Ajustar sincronización de oraciones con el video'
+                        }
+                        className="!h-7 !px-2"
+                      >
+                        <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{syncEditing ? 'Listo' : 'Sincronizar'}</span>
+                      </EditorialButton>
+                    ) : null}
+
+                    {karaokeEnabled ? (
+                      <span
+                        className={`ml-auto text-[11px] font-medium ${
+                          syncMode === 'exact'
+                            ? 'text-[var(--olive)]'
+                            : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        {syncStatusLabel}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {syncEditing && karaokeEnabled ? (
+                  <div
+                    role="status"
+                    className="space-y-2 rounded-[6px] border border-[var(--olive-border)] bg-[var(--olive-soft)]/55 p-3 text-xs text-[var(--ink-secondary)]"
+                  >
+                    <p className="leading-relaxed">
+                      Mientras suena el video, pulsa <strong className="font-medium text-[var(--ink)]">«Aquí»</strong> junto a la oración que escuchas para fijar su segundo exacto. Con solo 1 o 2 marcas, las demás oraciones se reajustan solas.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                      <span className="font-medium text-[var(--olive)] tabular-nums">
+                        {anchoredCount} de {totalSentences} oraciones marcadas
+                      </span>
+                      {anchoredCount > 0 && onClearSyncMarks ? (
+                        <button
+                          type="button"
+                          onClick={onClearSyncMarks}
+                          className="text-[var(--attention-ink)] underline underline-offset-4 hover:text-[var(--attention-hover)]"
+                        >
+                          Limpiar marcas
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--ink-secondary)]">
                     <input
@@ -578,7 +850,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                       onChange={(e) => setAutoPauseOnLookup(e.target.checked)}
                       className="h-3.5 w-3.5 accent-[var(--olive)]"
                     />
-                    <span>Pausar automáticamente al consultar una palabra</span>
+                    <span>Pausar al consultar palabra</span>
                   </label>
 
                   <a
@@ -595,8 +867,12 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
             ) : null}
           </div>
 
-          {!compact ? (
-            <p className="border-t border-[var(--hairline)] pt-2.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+          {!compact || isSplit ? (
+            <p
+              className={`${
+                compact && isSplit ? 'hidden lg:block ' : ''
+              }border-t border-[var(--hairline)] pt-2.5 text-[11px] leading-relaxed text-[var(--ink-muted)]`}
+            >
               Reproductor oficial incrustado de YouTube (no se descarga ni almacena contenido).
               Sujeto a los{' '}
               <a
