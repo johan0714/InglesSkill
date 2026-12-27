@@ -278,19 +278,16 @@ export function SettingsView({ speech }: SettingsViewProps) {
               {SPEECH_SPEEDS.map((spd) => {
                 const active = settings.velocidadVoz === spd;
                 return (
-                  <button
+                  <EditorialButton
                     key={spd}
-                    type="button"
+                    variant={active ? 'primary' : 'secondary'}
+                    size="md"
                     onClick={() => void handleSpeedChange(spd)}
                     aria-pressed={active}
-                    className={`h-9 rounded-[6px] border px-4 text-sm font-medium tabular-nums ${
-                      active
-                        ? 'border-[var(--olive)] bg-[var(--olive)] text-white'
-                        : 'border-[var(--hairline-strong)] bg-[var(--bg-surface)] text-[var(--ink)] hover:bg-[var(--bg-hover)]'
-                    }`}
+                    className="tabular-nums"
                   >
                     {spd}x
-                  </button>
+                  </EditorialButton>
                 );
               })}
             </div>
@@ -438,7 +435,6 @@ export function SettingsView({ speech }: SettingsViewProps) {
           <EditorialButton
             variant="destructive"
             onClick={() => setConfirmWipeOpen(true)}
-            className="border !border-[var(--attention)]/40 !text-[var(--attention-ink)]"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             <span>Eliminar todos los datos</span>

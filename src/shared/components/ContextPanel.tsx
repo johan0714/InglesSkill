@@ -266,15 +266,16 @@ export function ContextPanel({
             )}
           </div>
 
-          <button
+          <EditorialButton
             ref={closeBtnRef}
-            type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
             aria-label="Cerrar panel de consulta"
-            className="shrink-0 rounded-[6px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+            className="shrink-0"
           >
             <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          </EditorialButton>
         </div>
 
         {/* Body */}

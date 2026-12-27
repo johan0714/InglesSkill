@@ -239,14 +239,15 @@ export function AppLayout({
           }}
         >
           <span>{notice.message}</span>
-          <button
-            type="button"
+          <EditorialButton
+            variant="ghost"
+            size="icon-sm"
             onClick={clearNotice}
             aria-label="Cerrar aviso"
-            className="rounded-[4px] p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+            className="shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </EditorialButton>
         </div>
       ) : null}
 

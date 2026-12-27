@@ -507,7 +507,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
             {onToggleLayoutMode ? (
               <EditorialButton
                 variant={isSplit ? 'subtle' : 'ghost'}
-                size="sm"
+                size="xs"
                 onClick={onToggleLayoutMode}
                 aria-pressed={isSplit}
                 aria-label={
@@ -515,7 +515,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                     ? 'Cambiar a vista vertical con el video arriba del texto'
                     : 'Ver el video lado a lado junto al texto'
                 }
-                className="!hidden !h-7 !px-2 lg:!inline-flex"
+                className="!hidden lg:!inline-flex"
               >
                 {isSplit ? (
                   <>
@@ -535,11 +535,11 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
               <>
                 <EditorialButton
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   onClick={() => setCompact((c) => !c)}
                   aria-pressed={compact}
                   aria-label={compact ? 'Expandir video de YouTube' : 'Compactar video de YouTube'}
-                  className={`!h-7 !px-2 ${isSplit ? 'lg:!hidden' : ''}`}
+                  className={isSplit ? 'lg:!hidden' : ''}
                 >
                   {compact ? (
                     <>
@@ -556,7 +556,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
 
                 <EditorialButton
                   variant={pinned ? 'subtle' : 'ghost'}
-                  size="sm"
+                  size="xs"
                   onClick={() => setPinned((p) => !p)}
                   aria-pressed={pinned}
                   aria-label={
@@ -564,7 +564,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                       ? 'Desfijar reproductor al desplazarse'
                       : 'Fijar reproductor arriba al desplazarse'
                   }
-                  className={`!h-7 !px-2 ${isSplit ? 'lg:!hidden' : ''}`}
+                  className={isSplit ? 'lg:!hidden' : ''}
                 >
                   {pinned ? (
                     <Pin className="h-3.5 w-3.5" aria-hidden="true" />
@@ -576,22 +576,22 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
               </>
             ) : null}
 
-            <button
-              type="button"
+            <EditorialButton
+              variant="ghost"
+              size="icon-sm"
               onClick={onEditLink}
               aria-label="Cambiar enlace de YouTube"
-              className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+            </EditorialButton>
+            <EditorialButton
+              variant="destructive"
+              size="icon-sm"
               onClick={onRemoveLink}
               aria-label="Quitar video de YouTube de este texto"
-              className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--attention-soft)] hover:text-[var(--attention-ink)]"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            </EditorialButton>
           </div>
         </div>
 
@@ -631,7 +631,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                   href={externalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--ink)] px-3 text-xs font-medium text-white hover:opacity-90"
+                  className="studio-pill-btn studio-pill-primary inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium"
                 >
                   <span>Abrir en YouTube</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -727,20 +727,17 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                     {STUDY_RATES.filter((r) => availableRates.includes(r)).map((rate) => {
                       const active = Math.abs(playbackRate - rate) < 0.05;
                       return (
-                        <button
+                        <EditorialButton
                           key={rate}
-                          type="button"
+                          variant={active ? 'subtle' : 'ghost'}
+                          size="xs"
                           onClick={() => handleRateChange(rate)}
                           aria-pressed={active}
                           aria-label={`Velocidad ${rate}x en YouTube`}
-                          className={`h-8 rounded-[6px] px-2 text-xs font-medium tabular-nums ${
-                            active
-                              ? 'bg-[var(--olive-soft)] text-[var(--olive)]'
-                              : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
-                          }`}
+                          className="tabular-nums"
                         >
                           {rate}x
-                        </button>
+                        </EditorialButton>
                       );
                     })}
                   </div>
@@ -752,7 +749,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                     {onToggleKaraoke ? (
                       <EditorialButton
                         variant={karaokeEnabled ? 'subtle' : 'ghost'}
-                        size="sm"
+                        size="xs"
                         onClick={onToggleKaraoke}
                         aria-pressed={karaokeEnabled}
                         aria-label={
@@ -760,7 +757,6 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                             ? 'Desactivar resaltado karaoke del texto'
                             : 'Activar resaltado karaoke del texto'
                         }
-                        className="!h-7 !px-2"
                       >
                         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Karaoke</span>
@@ -770,7 +766,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                     {onToggleFollowVideo && karaokeEnabled ? (
                       <EditorialButton
                         variant={followVideo ? 'subtle' : 'ghost'}
-                        size="sm"
+                        size="xs"
                         onClick={onToggleFollowVideo}
                         aria-pressed={followVideo}
                         aria-label={
@@ -778,7 +774,6 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                             ? 'Desactivar desplazamiento automático del texto'
                             : 'Activar desplazamiento automático siguiendo el video'
                         }
-                        className="!h-7 !px-2"
                       >
                         <ListVideo className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Seguir texto</span>
@@ -788,7 +783,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                     {onToggleSyncEditing && karaokeEnabled ? (
                       <EditorialButton
                         variant={syncEditing ? 'secondary' : 'ghost'}
-                        size="sm"
+                        size="xs"
                         onClick={onToggleSyncEditing}
                         aria-pressed={syncEditing}
                         aria-label={
@@ -796,7 +791,6 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                             ? 'Cerrar ajuste manual de sincronización'
                             : 'Ajustar sincronización de oraciones con el video'
                         }
-                        className="!h-7 !px-2"
                       >
                         <Timer className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{syncEditing ? 'Listo' : 'Sincronizar'}</span>
@@ -807,7 +801,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                       <span
                         className={`ml-auto text-[11px] font-medium ${
                           syncMode === 'exact'
-                            ? 'text-[var(--olive)]'
+                            ? 'text-[var(--btn-primary-bg)]'
                             : 'text-[var(--ink-muted)]'
                         }`}
                       >
@@ -820,23 +814,23 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                 {syncEditing && karaokeEnabled ? (
                   <div
                     role="status"
-                    className="space-y-2 rounded-[6px] border border-[var(--olive-border)] bg-[var(--olive-soft)]/55 p-3 text-xs text-[var(--ink-secondary)]"
+                    className="space-y-2 rounded-[6px] border border-[var(--btn-subtle-border)] bg-[var(--btn-subtle-bg)]/65 p-3 text-xs text-[var(--ink-secondary)]"
                   >
                     <p className="leading-relaxed">
                       Mientras suena el video, pulsa <strong className="font-medium text-[var(--ink)]">«Aquí»</strong> junto a la oración que escuchas para fijar su segundo exacto. Con solo 1 o 2 marcas, las demás oraciones se reajustan solas.
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                      <span className="font-medium text-[var(--olive)] tabular-nums">
+                      <span className="font-medium text-[var(--btn-subtle-ink)] tabular-nums">
                         {anchoredCount} de {totalSentences} oraciones marcadas
                       </span>
                       {anchoredCount > 0 && onClearSyncMarks ? (
-                        <button
-                          type="button"
+                        <EditorialButton
+                          variant="destructive"
+                          size="xs"
                           onClick={onClearSyncMarks}
-                          className="text-[var(--attention-ink)] underline underline-offset-4 hover:text-[var(--attention-hover)]"
                         >
                           Limpiar marcas
-                        </button>
+                        </EditorialButton>
                       ) : null}
                     </div>
                   </div>

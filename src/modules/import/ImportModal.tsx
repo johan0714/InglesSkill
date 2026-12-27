@@ -173,16 +173,17 @@ export function ImportModal({
                 : 'Selecciona un archivo JSON con título, oraciones y vocabulario para añadirlo a tu biblioteca local.'}
             </p>
           </div>
-          <button
+          <EditorialButton
             ref={closeBtnRef}
-            type="button"
+            variant="ghost"
+            size="icon"
             disabled={submitting}
             onClick={onClose}
             aria-label="Cerrar ventana de importación"
-            className="rounded-[6px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+            className="shrink-0"
           >
             <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          </EditorialButton>
         </div>
 
         <div className="space-y-5 overflow-y-auto px-6 py-5">

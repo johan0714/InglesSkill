@@ -6,6 +6,8 @@
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
 @import 'tailwindcss';
 
 :root {
@@ -33,6 +35,29 @@
   --attention-hover: #81432B;
   --attention-soft: #F5EAE4;
   --attention-soft-strong: #EED9CE;
+
+  /* Button System — Píldora de Estudio (Slate Blue #264653 + Warm Terracotta #B05335) */
+  --font-button: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --btn-primary-bg: #264653;
+  --btn-primary-hover: #1D3742;
+  --btn-primary-active: #162B34;
+  --btn-primary-shadow: 0 1px 3px rgba(38, 70, 83, 0.24);
+  --btn-primary-shadow-hover: 0 3px 8px rgba(38, 70, 83, 0.26);
+
+  --btn-secondary-border: #D8D1C4;
+  --btn-secondary-border-hover: #B8B0A0;
+  --btn-secondary-shadow: 0 1px 2px rgba(36, 37, 31, 0.05);
+
+  --btn-subtle-bg: #E8F0F2;
+  --btn-subtle-hover: #DBE8EB;
+  --btn-subtle-border: #B8CED4;
+  --btn-subtle-ink: #21404C;
+
+  --btn-danger-bg: #B05335;
+  --btn-danger-hover: #964328;
+  --btn-danger-active: #7E3620;
+  --btn-danger-soft: #F6EAE4;
+  --btn-danger-ink: #A1462A;
 
   /* Compatibility aliases */
   --border: var(--hairline);
@@ -112,6 +137,107 @@
 
 .editorial-dialog-shadow {
   box-shadow: var(--shadow-dialog);
+}
+
+/* Unified Píldora de Estudio button system */
+.studio-pill-btn {
+  font-family: var(--font-button);
+  letter-spacing: -0.005em;
+  transition:
+    transform 130ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
+}
+
+.studio-pill-btn:active:not(:disabled) {
+  transform: scale(0.965);
+}
+
+.studio-pill-btn:focus-visible {
+  outline: 2px solid var(--btn-primary-bg);
+  outline-offset: 2px;
+}
+
+.studio-pill-primary {
+  background-color: var(--btn-primary-bg);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: var(--btn-primary-shadow);
+}
+
+.studio-pill-primary:hover:not(:disabled) {
+  background-color: var(--btn-primary-hover);
+  box-shadow: var(--btn-primary-shadow-hover);
+}
+
+.studio-pill-primary:active:not(:disabled) {
+  background-color: var(--btn-primary-active);
+}
+
+.studio-pill-secondary {
+  background-color: var(--bg-surface);
+  color: var(--ink);
+  border-color: var(--btn-secondary-border);
+  box-shadow: var(--btn-secondary-shadow);
+}
+
+.studio-pill-secondary:hover:not(:disabled) {
+  background-color: #faf8f3;
+  border-color: var(--btn-secondary-border-hover);
+}
+
+.studio-pill-secondary:active:not(:disabled) {
+  background-color: var(--bg-subtle);
+}
+
+.studio-pill-subtle {
+  background-color: var(--btn-subtle-bg);
+  color: var(--btn-subtle-ink);
+  border-color: var(--btn-subtle-border);
+}
+
+.studio-pill-subtle:hover:not(:disabled) {
+  background-color: var(--btn-subtle-hover);
+}
+
+.studio-pill-ghost {
+  background-color: transparent;
+  color: var(--ink-secondary);
+  border-color: transparent;
+}
+
+.studio-pill-ghost:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+  color: var(--ink);
+}
+
+.studio-pill-destructive {
+  background-color: transparent;
+  color: #706e66;
+  border-color: transparent;
+}
+
+.studio-pill-destructive:hover:not(:disabled) {
+  background-color: var(--btn-danger-soft);
+  color: var(--btn-danger-ink);
+}
+
+.studio-pill-destructive-solid {
+  background-color: var(--btn-danger-bg);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 1px 3px rgba(176, 83, 53, 0.25);
+}
+
+.studio-pill-destructive-solid:hover:not(:disabled) {
+  background-color: var(--btn-danger-hover);
+}
+
+.studio-pill-destructive-solid:active:not(:disabled) {
+  background-color: var(--btn-danger-active);
 }
 
 /* Editorial interactive reading tokens — fluid printed prose, never button boxes */
@@ -263,7 +389,8 @@
     scroll-behavior: auto !important;
   }
 
-  .karaoke-word[data-karaoke='current'] {
+  .karaoke-word[data-karaoke='current'],
+  .studio-pill-btn:active:not(:disabled) {
     transform: none;
   }
 }

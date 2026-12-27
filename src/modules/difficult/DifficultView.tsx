@@ -330,19 +330,15 @@ export function DifficultView({ speech, renderYouGlish }: DifficultViewProps) {
                   ['deleted', 'De texto eliminado'],
                 ] as const
               ).map(([val, label]) => (
-                <button
+                <EditorialButton
                   key={val}
-                  type="button"
+                  variant={originFilter === val ? 'subtle' : 'ghost'}
+                  size="xs"
                   onClick={() => setOriginFilter(val)}
                   aria-pressed={originFilter === val}
-                  className={`h-7 rounded-[4px] px-2.5 font-medium ${
-                    originFilter === val
-                      ? 'bg-[var(--olive-soft)] text-[var(--olive)]'
-                      : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
-                  }`}
                 >
                   {label}
-                </button>
+                </EditorialButton>
               ))}
             </div>
           </div>

@@ -132,15 +132,16 @@ export function DifficultDetailModal({
               </div>
             </div>
 
-            <button
+            <EditorialButton
               ref={closeBtnRef}
-              type="button"
+              variant="ghost"
+              size="icon"
               onClick={onClose}
               aria-label="Cerrar detalle de palabra difícil"
-              className="shrink-0 rounded-[6px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+              className="shrink-0"
             >
               <X className="h-5 w-5" aria-hidden="true" />
-            </button>
+            </EditorialButton>
           </div>
 
           <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">

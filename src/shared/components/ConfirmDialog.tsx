@@ -65,15 +65,16 @@ export function ConfirmDialog({
           >
             {title}
           </h2>
-          <button
-            type="button"
+          <EditorialButton
+            variant="ghost"
+            size="icon-sm"
             onClick={onCancel}
             disabled={busy}
             aria-label="Cerrar diálogo"
-            className="rounded-[6px] p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+            className="shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </EditorialButton>
         </div>
 
         {description ? (

@@ -72,6 +72,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
   const [activeMarker, setActiveMarker] = useState<ActiveSelectionMarker | null>(null);
   const [triggerEl, setTriggerEl] = useState<HTMLElement | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmRemoveYtOpen, setConfirmRemoveYtOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   // YouTube study video link editor, side-by-side layout & live karaoke state
@@ -522,7 +523,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
               onTimeUpdate={(seconds) => setVideoCurrentTime(seconds)}
               onPlaybackMetaChange={handlePlaybackMetaChange}
               onEditLink={handleOpenYtEditor}
-              onRemoveLink={() => void handleRemoveYtLink()}
+              onRemoveLink={() => setConfirmRemoveYtOpen(true)}
             />
           </div>
         ) : null}
@@ -622,58 +623,57 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                         {/* Margin-integrated quiet audio, timestamp & sync controls */}
                         <div className="flex w-10 shrink-0 flex-col items-center gap-1 pt-1">
                           {isPlayingSpeech ? (
-                            <button
-                              type="button"
+                            <EditorialButton
+                              variant="subtle"
+                              size="icon-sm"
                               onClick={speech?.pause}
                               aria-label={`Pausar lectura de la oración: ${sentence.en}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--olive-soft)] text-[var(--olive)] hover:bg-[var(--olive-soft-strong)]"
                             >
                               <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
+                            </EditorialButton>
                           ) : isPausedSpeech ? (
-                            <button
-                              type="button"
+                            <EditorialButton
+                              variant="subtle"
+                              size="icon-sm"
                               onClick={speech?.resume}
                               aria-label={`Reanudar lectura de la oración: ${sentence.en}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--olive-soft)] text-[var(--olive)] hover:bg-[var(--olive-soft-strong)]"
                             >
                               <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
+                            </EditorialButton>
                           ) : (
-                            <button
-                              type="button"
+                            <EditorialButton
+                              variant="ghost"
+                              size="icon-sm"
                               disabled={!speech || !speech.available}
                               onClick={() => speech?.speak(sentence.en, speechId)}
                               aria-label={`Escuchar oración: ${sentence.en}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-muted)]/70 hover:bg-[var(--olive-soft)]/80 hover:text-[var(--olive)] group-hover:text-[var(--ink-secondary)] disabled:cursor-not-allowed disabled:opacity-30"
+                              className="text-[var(--ink-muted)]/75 group-hover:text-[var(--ink-secondary)]"
                             >
                               <Volume2 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
-                            </button>
+                            </EditorialButton>
                           )}
 
                           {isPlayingSpeech || isPausedSpeech ? (
-                            <button
-                              type="button"
+                            <EditorialButton
+                              variant="destructive"
+                              size="icon-sm"
                               onClick={speech?.stop}
                               aria-label="Detener reproducción de la oración"
-                              className="flex h-6 w-6 items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--attention-soft)] hover:text-[var(--attention-ink)]"
+                              className="!h-6 !w-6"
                             >
                               <Square className="h-2.5 w-2.5" aria-hidden="true" />
-                            </button>
+                            </EditorialButton>
                           ) : null}
 
                           {hasVideo && syncEditing ? (
                             <div className="flex flex-col items-center gap-1">
-                              <button
-                                type="button"
+                              <EditorialButton
+                                variant={hasExplicitTimestamp ? 'subtle' : 'secondary'}
+                                size="xs"
                                 onClick={() => void handleStampSentenceTime(sentence.id)}
                                 aria-label={`Marcar segundo actual del video en la oración: ${sentence.en}`}
                                 title="Fijar el segundo actual del video aquí"
-                                className={`inline-flex items-center gap-0.5 rounded-[4px] border px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums ${
-                                  hasExplicitTimestamp
-                                    ? 'border-[var(--olive-border)] bg-[var(--olive-soft)] text-[var(--olive)] hover:bg-[var(--olive-soft-strong)]'
-                                    : 'border-[var(--hairline-strong)] bg-[var(--bg-surface)] text-[var(--ink)] hover:border-[var(--olive)] hover:text-[var(--olive)]'
-                                }`}
+                                className="!h-6 !px-2 !text-[10.5px] tabular-nums"
                               >
                                 {hasExplicitTimestamp ? (
                                   <>
@@ -683,22 +683,24 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                                 ) : (
                                   <span>Aquí</span>
                                 )}
-                              </button>
+                              </EditorialButton>
                               {hasExplicitTimestamp ? (
-                                <button
-                                  type="button"
+                                <EditorialButton
+                                  variant="destructive"
+                                  size="icon-sm"
                                   onClick={() => void handleClearSentenceTime(sentence.id)}
                                   aria-label={`Quitar marca de tiempo de la oración: ${sentence.en}`}
                                   title="Quitar marca de tiempo"
-                                  className="flex h-4 w-4 items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--attention-soft)] hover:text-[var(--attention-ink)]"
+                                  className="!h-5 !w-5"
                                 >
                                   <X className="h-2.5 w-2.5" aria-hidden="true" />
-                                </button>
+                                </EditorialButton>
                               ) : null}
                             </div>
                           ) : canJumpInVideo && jumpSeconds !== undefined ? (
-                            <button
-                              type="button"
+                            <EditorialButton
+                              variant="ghost"
+                              size="xs"
                               disabled={!isOnline}
                               onClick={() => ytPlayerRef.current?.seekToAndPlay(jumpSeconds)}
                               aria-label={
@@ -711,18 +713,18 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                                   ? 'Ir a este momento exacto en el video'
                                   : 'Ir a este momento estimado en el video'
                               }
-                              className={`rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] tabular-nums transition-opacity hover:bg-[var(--olive-soft)] hover:text-[var(--olive)] disabled:opacity-35 ${
+                              className={`!h-6 !px-1.5 font-mono !text-[10.5px] tabular-nums ${
                                 hasExplicitTimestamp
                                   ? 'text-[var(--ink-muted)]'
                                   : isVideoSynced
-                                    ? 'text-[var(--olive)]/85'
+                                    ? 'text-[var(--btn-subtle-ink)]'
                                     : 'text-[var(--ink-muted)]/60 opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
                               }`}
                             >
                               {hasExplicitTimestamp
                                 ? formatSecondsAsTimestamp(jumpSeconds)
                                 : `~${formatSecondsAsTimestamp(jumpSeconds)}`}
-                            </button>
+                            </EditorialButton>
                           ) : null}
                         </div>
 
@@ -824,6 +826,19 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         busy={deleting}
         onConfirm={() => void handleConfirmDelete()}
         onCancel={() => setConfirmDeleteOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmRemoveYtOpen}
+        title="¿Quitar video de YouTube?"
+        description={`Se desvinculará el video de «${activeText.titulo}». El texto, su vocabulario y tus palabras difíciles no se modificarán.`}
+        confirmLabel="Quitar video"
+        danger
+        onConfirm={() => {
+          setConfirmRemoveYtOpen(false);
+          void handleRemoveYtLink();
+        }}
+        onCancel={() => setConfirmRemoveYtOpen(false)}
       />
     </div>
   );

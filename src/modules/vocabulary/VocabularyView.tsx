@@ -341,19 +341,20 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
 
                   <div className="flex shrink-0 items-center gap-1">
                     {speech ? (
-                      <button
-                        type="button"
+                      <EditorialButton
+                        variant="ghost"
+                        size="icon"
                         disabled={!speech.available}
                         onClick={() => speech.speak(verb.verbo, `vocab-${verb.id}`)}
                         aria-label={`Escuchar pronunciación de ${verb.verbo}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--olive-soft)] hover:text-[var(--olive)] disabled:opacity-35"
                       >
                         <Volume2 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
-                      </button>
+                      </EditorialButton>
                     ) : null}
 
-                    <button
-                      type="button"
+                    <EditorialButton
+                      variant={isDifficult ? 'subtle' : 'ghost'}
+                      size="icon"
                       onClick={() => void handleToggleDifficult(verb)}
                       aria-label={
                         isDifficult
@@ -361,18 +362,18 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
                           : `Marcar ${verb.verbo} como difícil`
                       }
                       aria-pressed={isDifficult}
-                      className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                      className={
                         isDifficult
-                          ? 'bg-[var(--attention-soft)] text-[var(--attention-ink)]'
-                          : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
-                      }`}
+                          ? '!border-[var(--attention)]/35 !bg-[var(--attention-soft)] !text-[var(--attention-ink)]'
+                          : ''
+                      }
                     >
                       {isDifficult ? (
                         <BookmarkCheck className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
                       ) : (
                         <Bookmark className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
                       )}
-                    </button>
+                    </EditorialButton>
                   </div>
                 </li>
               );

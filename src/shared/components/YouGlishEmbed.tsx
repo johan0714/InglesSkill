@@ -272,21 +272,17 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
           className="flex items-center gap-1"
         >
           {YOUGLISH_ACCENTS.map((acc) => (
-            <button
+            <EditorialButton
               key={acc}
-              type="button"
+              variant={accent === acc ? 'primary' : 'secondary'}
+              size="xs"
               disabled={!isOnline}
               onClick={() => setAccent(acc)}
               aria-pressed={accent === acc}
               aria-label={`Cambiar acento de YouGlish a ${YOUGLISH_ACCENT_SHORT[acc]}`}
-              className={`h-7 rounded-[4px] px-2.5 text-xs font-medium disabled:opacity-45 ${
-                accent === acc
-                  ? 'bg-[var(--olive)] text-white'
-                  : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
-              }`}
             >
               {YOUGLISH_ACCENT_SHORT[acc]}
-            </button>
+            </EditorialButton>
           ))}
         </div>
       </div>
@@ -340,7 +336,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
               href={externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--ink)] px-3 text-xs font-medium text-white hover:opacity-90"
+              className="studio-pill-btn studio-pill-primary inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium"
             >
               <span>Abrir en YouGlish.com</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -381,13 +377,13 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
           ) : null}
 
           {activeQuery !== initialQuery ? (
-            <button
-              type="button"
+            <EditorialButton
+              variant="ghost"
+              size="xs"
               onClick={() => setActiveQuery(initialQuery)}
-              className="text-xs font-medium text-[var(--olive)] underline underline-offset-4"
             >
               Volver a la expresión original ("{initialQuery}")
-            </button>
+            </EditorialButton>
           ) : null}
         </div>
       ) : null}
@@ -408,13 +404,13 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
               {!playerReady ? ' · Preparando reproductor...' : ''}
             </span>
             {activeQuery !== initialQuery ? (
-              <button
-                type="button"
+              <EditorialButton
+                variant="ghost"
+                size="xs"
                 onClick={() => setActiveQuery(initialQuery)}
-                className="font-medium text-[var(--olive)] underline underline-offset-4"
               >
                 Volver a "{initialQuery}"
-              </button>
+              </EditorialButton>
             ) : null}
           </div>
 
@@ -487,20 +483,17 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
             {YG_SPEED_OPTIONS.map((rate) => {
               const active = Math.abs(confirmedSpeed - rate) < 0.05;
               return (
-                <button
+                <EditorialButton
                   key={rate}
-                  type="button"
+                  variant={active ? 'subtle' : 'ghost'}
+                  size="xs"
                   onClick={() => handleSpeedRequest(rate)}
                   aria-pressed={active}
                   aria-label={`Solicitar velocidad ${rate}x en YouGlish`}
-                  className={`h-7 rounded-[4px] px-2 font-medium tabular-nums ${
-                    active
-                      ? 'bg-[var(--olive-soft)] text-[var(--olive)]'
-                      : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
-                  }`}
+                  className="tabular-nums"
                 >
                   {rate}x
-                </button>
+                </EditorialButton>
               );
             })}
           </div>
