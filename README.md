@@ -11,7 +11,7 @@ Aplicación web progresiva (PWA) personal y 100 % local diseñada para hispanoha
 **Cuaderno de Inglés** permite importar textos propios en formato JSON con oraciones en inglés, traducción al español y vocabulario contextual (verbos, *phrasal verbs* y expresiones multipalabra). Desde la interfaz en español puedes:
 
 - Leer textos separados por párrafos y alternar entre mostrar u ocultar traducciones.
-- Vincular un video de **YouTube** a cada texto (desde la interfaz de Lectura o en el JSON) para estudiar en **vista lado a lado** (video fijo a la izquierda y texto a la derecha en escritorio, alternable con vista vertical sin recargar el reproductor), con **resaltado tipo karaoke palabra a palabra**, desplazamiento automático (*Seguir texto*), controles de estudio (`-5 s`, `+5 s`, velocidad), pausa automática al consultar palabras y sincronización en vivo con un clic (*Sincronizar → Aquí*) o mediante `inicio` en el JSON.
+- Vincular un video de **YouTube** a cada texto (desde la interfaz de Lectura o en el JSON) para estudiar en **vista lado a lado** (video fijo a la izquierda y texto a la derecha en escritorio, alternable con vista vertical sin recargar el reproductor), con **resaltado tipo karaoke palabra a palabra**, desplazamiento automático (*Seguir texto*), ajuste fino de desfase (`-1 s` / `-0.5 s` / `+0.5 s` / `+1 s`), aprendizaje automático del ritmo real del hablante con 2+ marcas (*Sincronizar → Aquí* o tecla `M`), alineación instantánea pegando la transcripción con tiempos de YouTube / SRT / VTT, pausa automática al consultar palabras y soporte opcional de `inicio`/`fin` en el JSON.
 - Escuchar oraciones completas y palabras con la API nativa `SpeechSynthesis`.
 - Consultar cualquier palabra o expresión dentro de su contexto real (con prioridad automática a expresiones multipalabra frente a palabras aisladas). Para palabras que no estén anotadas en el JSON importado, cuando hay conexión se consulta automáticamente un diccionario público en línea (*Free Dictionary API* + traducción orientativa vía *MyMemory*) mostrando significado, IPA y oraciones de ejemplo reales.
 - Consultar transcripciones fonéticas IPA cuando existan en el archivo importado (sin inventar datos faltantes).
@@ -67,7 +67,8 @@ La aplicación sigue una arquitectura modular frontend con separación estricta 
     │   ├── speech.ts                 # SpeechSynthesis API (priorización US/UK/AU, voiceschanged, cola)
     │   ├── youglish.ts               # Carga bajo demanda de YG.Widget, alternativas y URL fallback
     │   ├── youtube.ts                # Carga bajo demanda de la IFrame API oficial de YouTube y utilidades de tiempo
-    │   ├── karaoke-sync.ts           # Motor de línea de tiempo karaoke (exacto, híbrido y estimado) y peso por palabra
+    │   ├── karaoke-sync.ts           # Motor karaoke anti-deriva (exacto, ritmo aprendido y estimado) y peso por palabra
+    │   ├── transcript-aligner.ts     # Alineador local de transcripciones con tiempos (YouTube, SRT y VTT)
     │   ├── dictionary.ts             # Consulta en línea bajo demanda (Free Dictionary API + MyMemory) para palabras sin anotar
     │   └── pwa.ts                    # Registro del Service Worker y actualización controlada
     ├── types/                        # Tipos de dominio, importación y YouGlish

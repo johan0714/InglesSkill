@@ -99,6 +99,9 @@ function buildRecordsFromPayload(payload: ImportedContentPayload): {
     if (item.inicio !== undefined) {
       rec.inicio = item.inicio;
     }
+    if (item.fin !== undefined) {
+      rec.fin = item.fin;
+    }
     return rec;
   });
 
@@ -324,13 +327,49 @@ export async function updateSentenceInicio(
       const updated: SentenceRecord = { ...current };
       if (typeof inicio === 'number' && Number.isFinite(inicio) && inicio >= 0) {
         updated.inicio = Math.round(inicio * 100) / 100;
+        if (updated.fin !== undefined && updated.fin <= updated.inicio) {
+          delete updated.fin;
+        }
       } else {
         delete updated.inicio;
+        delete updated.fin;
       }
       await promisifyRequest(store.put(updated), 'No se pudo actualizar la marca de tiempo');
       return updated;
     },
     'No se pudo guardar la sincronización de la oración'
+  );
+}
+
+export async function updateSentenceTimingsBatch(
+  updates: { sentenceId: string; inicio: number; fin?: number }[]
+): Promise<SentenceRecord[]> {
+  if (updates.length === 0) return [];
+  return runTransaction(
+    [STORES.SENTENCES],
+    'readwrite',
+    async (tx) => {
+      const store = tx.objectStore(STORES.SENTENCES);
+      const results: SentenceRecord[] = [];
+      for (const item of updates) {
+        const current = await promisifyRequest<SentenceRecord | undefined>(
+          store.get(item.sentenceId),
+          'No se encontró una oración durante la sincronización'
+        );
+        if (!current) continue;
+        const updated: SentenceRecord = { ...current };
+        updated.inicio = Math.round(Math.max(0, item.inicio) * 100) / 100;
+        if (typeof item.fin === 'number' && Number.isFinite(item.fin) && item.fin > updated.inicio) {
+          updated.fin = Math.round(item.fin * 100) / 100;
+        } else {
+          delete updated.fin;
+        }
+        await promisifyRequest(store.put(updated), 'No se pudo guardar la marca de tiempo');
+        results.push(updated);
+      }
+      return results;
+    },
+    'No se pudieron guardar las marcas de tiempo sincronizadas'
   );
 }
 
@@ -346,9 +385,10 @@ export async function clearTextSentenceInicios(textoId: string): Promise<Sentenc
       );
       const updatedList: SentenceRecord[] = [];
       for (const sentence of matching) {
-        if (sentence.inicio === undefined) continue;
+        if (sentence.inicio === undefined && sentence.fin === undefined) continue;
         const cleaned: SentenceRecord = { ...sentence };
         delete cleaned.inicio;
+        delete cleaned.fin;
         await promisifyRequest(store.put(cleaned), 'No se pudo limpiar la marca de tiempo');
         updatedList.push(cleaned);
       }

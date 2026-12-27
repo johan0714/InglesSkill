@@ -190,6 +190,20 @@ export function validateContentJson(raw: unknown): ValidationResult<ImportedCont
         }
       }
 
+      let fin: number | undefined;
+      if (item.fin !== undefined && item.fin !== null && item.fin !== '') {
+        const parsedEnd = parseTimestampToSeconds(item.fin);
+        if (parsedEnd === null) {
+          errors.push({
+            campo: `${prefix}.fin`,
+            motivo:
+              'Si se incluye, debe ser un número de segundos mayor o igual a 0 o un tiempo "MM:SS".',
+          });
+        } else {
+          fin = parsedEnd;
+        }
+      }
+
       if (enValid && esValid && parrafoValid) {
         const sentenceInput: ImportedSentenceInput = {
           en: normalizeWhitespace(item.en as string),
@@ -198,6 +212,9 @@ export function validateContentJson(raw: unknown): ValidationResult<ImportedCont
         };
         if (inicio !== undefined) {
           sentenceInput.inicio = inicio;
+        }
+        if (fin !== undefined && (inicio === undefined || fin > inicio)) {
+          sentenceInput.fin = fin;
         }
         oraciones.push(sentenceInput);
       }
@@ -690,6 +707,19 @@ export function parseAndValidateFullBackupJson(
           return;
         }
         sentenceRec.inicio = parsedTime;
+      }
+      if (item.fin !== undefined && item.fin !== null) {
+        const parsedEnd = parseTimestampToSeconds(item.fin);
+        if (parsedEnd === null) {
+          errors.push({
+            campo: `${p}.fin`,
+            motivo: 'Debe ser un número de segundos mayor o igual a 0.',
+          });
+          return;
+        }
+        if (sentenceRec.inicio === undefined || parsedEnd > sentenceRec.inicio) {
+          sentenceRec.fin = parsedEnd;
+        }
       }
       sentences.push(sentenceRec);
     });

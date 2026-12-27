@@ -18,6 +18,7 @@ import {
   buildKaraokeTimeline,
   resolveActiveKaraokeState,
 } from '../../services/karaoke-sync';
+import { alignTranscriptToSentences } from '../../services/transcript-aligner';
 import {
   formatSecondsAsTimestamp,
   normalizeYouTubeUrl,
@@ -62,6 +63,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
     removeText,
     setTextYouTubeUrl,
     setSentenceInicio,
+    applySentenceTimings,
     clearTextSyncMarks,
     findDifficultMatch,
     showNotice,
@@ -84,6 +86,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
   const [karaokeEnabled, setKaraokeEnabled] = useState(true);
   const [followVideo, setFollowVideo] = useState(true);
   const [syncEditing, setSyncEditing] = useState(false);
+  const [karaokeOffsetSec, setKaraokeOffsetSec] = useState(0);
   const [videoCurrentTime, setVideoCurrentTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
   const [videoIsPlaying, setVideoIsPlaying] = useState(false);
@@ -91,6 +94,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
   const ytPlayerRef = useRef<YouTubeStudyPlayerHandle | null>(null);
   const sentenceRowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const lastAutoScrolledIdRef = useRef<string | null>(null);
+  const lastMarkedIndexRef = useRef<number>(-1);
 
   const activeText = useMemo(
     () => texts.find((t) => t.id === activeTextId) ?? texts[0] ?? null,
@@ -133,17 +137,19 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
 
   const activeKaraoke = useMemo(() => {
     if (!karaokeVisible) return null;
-    return resolveActiveKaraokeState(karaokeTimeline, videoCurrentTime);
-  }, [karaokeVisible, karaokeTimeline, videoCurrentTime]);
+    return resolveActiveKaraokeState(karaokeTimeline, videoCurrentTime, karaokeOffsetSec);
+  }, [karaokeVisible, karaokeTimeline, videoCurrentTime, karaokeOffsetSec]);
 
   useEffect(() => {
     setEditingYtLink(false);
     setYtFormError(null);
     setSyncEditing(false);
+    setKaraokeOffsetSec(0);
     setVideoCurrentTime(0);
     setVideoDuration(0);
     setVideoIsPlaying(false);
     lastAutoScrolledIdRef.current = null;
+    lastMarkedIndexRef.current = -1;
   }, [activeText?.id]);
 
   // Smooth auto-scroll keeping the active karaoke sentence aligned next to the video
@@ -226,18 +232,101 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
     }
   };
 
-  const handleStampSentenceTime = async (sentenceId: string) => {
-    const nowSec = ytPlayerRef.current?.getCurrentTime() ?? videoCurrentTime;
-    try {
-      await setSentenceInicio(sentenceId, nowSec);
-      setVideoCurrentTime(nowSec);
-    } catch (err) {
-      showNotice(
-        err instanceof Error ? err.message : 'No se pudo guardar la marca de tiempo.',
-        'error'
-      );
+  const handleStampSentenceTime = useCallback(
+    async (sentenceId: string, sentenceIndex?: number) => {
+      const nowSec = ytPlayerRef.current?.getCurrentTime() ?? videoCurrentTime;
+      try {
+        await setSentenceInicio(sentenceId, nowSec);
+        if (typeof sentenceIndex === 'number') {
+          lastMarkedIndexRef.current = sentenceIndex;
+        } else {
+          const idx = activeSentences.findIndex((s) => s.id === sentenceId);
+          if (idx >= 0) lastMarkedIndexRef.current = idx;
+        }
+        setVideoCurrentTime(nowSec);
+      } catch (err) {
+        showNotice(
+          err instanceof Error ? err.message : 'No se pudo guardar la marca de tiempo.',
+          'error'
+        );
+      }
+    },
+    [activeSentences, setSentenceInicio, showNotice, videoCurrentTime]
+  );
+
+  const handleMarkNextSentence = useCallback(() => {
+    if (activeSentences.length === 0) return;
+    let nextIdx = -1;
+    const startSearch = lastMarkedIndexRef.current + 1;
+    for (let i = Math.max(0, startSearch); i < activeSentences.length; i += 1) {
+      if (typeof activeSentences[i]!.inicio !== 'number') {
+        nextIdx = i;
+        break;
+      }
     }
-  };
+    if (nextIdx === -1) {
+      nextIdx = Math.min(activeSentences.length - 1, Math.max(0, startSearch));
+    }
+    const targetSentence = activeSentences[nextIdx];
+    if (!targetSentence) return;
+    void handleStampSentenceTime(targetSentence.id, nextIdx);
+  }, [activeSentences, handleStampSentenceTime]);
+
+  useEffect(() => {
+    if (!syncEditing || !hasVideo || !karaokeEnabled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.key.toLowerCase() !== 'm') return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      handleMarkNextSentence();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [syncEditing, hasVideo, karaokeEnabled, handleMarkNextSentence]);
+
+  const handleImportTimedTranscript = useCallback(
+    async (rawText: string): Promise<{ ok: boolean; message: string }> => {
+      const result = alignTranscriptToSentences(activeSentences, rawText);
+      if (result.cueCount === 0) {
+        return {
+          ok: false,
+          message:
+            'No se encontraron marcas de tiempo válidas. Copia el texto desde «Mostrar transcripción» en YouTube (0:00...) o pega un archivo SRT/VTT.',
+        };
+      }
+      if (result.matchedCount === 0) {
+        return {
+          ok: false,
+          message:
+            'Se detectaron tiempos, pero ninguna línea coincidió con las oraciones de este texto.',
+        };
+      }
+      try {
+        await applySentenceTimings(result.updates);
+        setKaraokeOffsetSec(0);
+        lastMarkedIndexRef.current = -1;
+        const msg = `Sincronizadas ${result.matchedCount} de ${result.totalSentences} oraciones con tiempos exactos.`;
+        showNotice(msg);
+        return { ok: true, message: msg };
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'No se pudieron guardar las marcas de tiempo.';
+        showNotice(msg, 'error');
+        return { ok: false, message: msg };
+      }
+    },
+    [activeSentences, applySentenceTimings, showNotice]
+  );
 
   const handleClearSentenceTime = async (sentenceId: string) => {
     try {
@@ -254,6 +343,8 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
     if (!activeText) return;
     try {
       await clearTextSyncMarks(activeText.id);
+      setKaraokeOffsetSec(0);
+      lastMarkedIndexRef.current = -1;
     } catch (err) {
       showNotice(
         err instanceof Error ? err.message : 'No se pudieron limpiar las marcas.',
@@ -519,6 +610,13 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
               onToggleSyncEditing={() => setSyncEditing((v) => !v)}
               anchoredCount={karaokeTimeline.anchoredCount}
               totalSentences={karaokeTimeline.totalCount}
+              karaokeOffsetSec={karaokeOffsetSec}
+              onAdjustKaraokeOffset={(delta) =>
+                setKaraokeOffsetSec((prev) => Math.round((prev + delta) * 10) / 10)
+              }
+              onResetKaraokeOffset={() => setKaraokeOffsetSec(0)}
+              onMarkNextSentence={handleMarkNextSentence}
+              onImportTimedTranscript={handleImportTimedTranscript}
               onClearSyncMarks={() => void handleClearAllSyncMarks()}
               onTimeUpdate={(seconds) => setVideoCurrentTime(seconds)}
               onPlaybackMetaChange={handlePlaybackMetaChange}

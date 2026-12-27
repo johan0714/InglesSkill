@@ -28,6 +28,7 @@ export interface SentenceRecord {
   parrafo: number;
   orden: number;
   inicio?: number;
+  fin?: number;
 }
 
 export interface VerbRecord {

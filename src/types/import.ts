@@ -18,6 +18,7 @@ export interface ImportedSentenceInput {
   es: string;
   parrafo: number;
   inicio?: number;
+  fin?: number;
 }
 
 export interface ImportedVerbInput {

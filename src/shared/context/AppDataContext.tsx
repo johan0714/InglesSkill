@@ -21,6 +21,7 @@ import {
   saveSettings,
   updateDifficultWordNote,
   updateSentenceInicio,
+  updateSentenceTimingsBatch,
   updateTextYouTubeUrl,
   type SaveDifficultWordInput,
 } from '../../database/repositories';
@@ -63,6 +64,9 @@ interface AppDataContextValue {
   removeText: (targetTextId: string) => Promise<{ preservedDifficultCount: number }>;
   setTextYouTubeUrl: (textoId: string, youtubeUrl: string | null) => Promise<TextRecord>;
   setSentenceInicio: (sentenceId: string, inicio: number | null) => Promise<SentenceRecord>;
+  applySentenceTimings: (
+    updates: { sentenceId: string; inicio: number; fin?: number }[]
+  ) => Promise<SentenceRecord[]>;
   clearTextSyncMarks: (textoId: string) => Promise<void>;
   markAsDifficult: (
     input: SaveDifficultWordInput
@@ -228,6 +232,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const applySentenceTimings = useCallback(
+    async (updates: { sentenceId: string; inicio: number; fin?: number }[]) => {
+      const saved = await updateSentenceTimingsBatch(updates);
+      if (saved.length > 0) {
+        const byId = new Map(saved.map((s) => [s.id, s]));
+        setSentences((prev) => prev.map((s) => byId.get(s.id) ?? s));
+      }
+      return saved;
+    },
+    []
+  );
+
   const clearTextSyncMarks = useCallback(
     async (textoId: string) => {
       const updated = await clearTextSentenceInicios(textoId);
@@ -350,6 +366,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       removeText,
       setTextYouTubeUrl,
       setSentenceInicio,
+      applySentenceTimings,
       clearTextSyncMarks,
       markAsDifficult,
       unmarkDifficult,
@@ -379,6 +396,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       removeText,
       setTextYouTubeUrl,
       setSentenceInicio,
+      applySentenceTimings,
       clearTextSyncMarks,
       markAsDifficult,
       unmarkDifficult,

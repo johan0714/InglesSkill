@@ -148,5 +148,25 @@ describe('Karaoke y vista lado a lado en Lectura', () => {
       expect(screen.getByText(/1 de 2 oraciones marcadas/i)).toBeInTheDocument();
       expect(screen.getByText('0:14')).toBeInTheDocument();
     });
+
+    // Ajuste fino de desfase (+0.5 s) y pegado de transcripción con tiempos de YouTube
+    fireEvent.click(screen.getByRole('button', { name: /Adelantar el texto medio segundo/i }));
+    expect(
+      screen.getByRole('button', { name: /Restablecer desfase a cero/i })
+    ).toHaveTextContent('+0.5 s');
+
+    fireEvent.click(screen.getByRole('button', { name: /Pegar tiempos/i }));
+    const pasteBox = screen.getByLabelText(/Transcripción con tiempos/i);
+    fireEvent.change(pasteBox, {
+      target: {
+        value: '0:02\nThere is an idea in my head.\n0:06\nI want to share it with you.',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Aplicar tiempos/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/2 de 2 oraciones marcadas/i)).toBeInTheDocument();
+      expect(screen.getByText('Sincronizado')).toBeInTheDocument();
+    });
   });
 });

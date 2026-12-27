@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   AlertCircle,
+  ClipboardPaste,
   Columns2,
   ExternalLink,
   ListVideo,
@@ -69,6 +70,11 @@ interface YouTubeStudyPlayerProps {
   onToggleSyncEditing?: () => void;
   anchoredCount?: number;
   totalSentences?: number;
+  karaokeOffsetSec?: number;
+  onAdjustKaraokeOffset?: (deltaSec: number) => void;
+  onResetKaraokeOffset?: () => void;
+  onMarkNextSentence?: () => void;
+  onImportTimedTranscript?: (rawText: string) => Promise<{ ok: boolean; message: string }>;
   onClearSyncMarks?: () => void;
   onTimeUpdate?: (seconds: number) => void;
   onPlaybackMetaChange?: (meta: YouTubePlaybackMeta) => void;
@@ -96,6 +102,11 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
       onToggleSyncEditing,
       anchoredCount = 0,
       totalSentences = 0,
+      karaokeOffsetSec = 0,
+      onAdjustKaraokeOffset,
+      onResetKaraokeOffset,
+      onMarkNextSentence,
+      onImportTimedTranscript,
       onClearSyncMarks,
       onTimeUpdate,
       onPlaybackMetaChange,
@@ -118,12 +129,18 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
     const [playbackRate, setPlaybackRate] = useState(1);
     const [availableRates, setAvailableRates] = useState<number[]>([0.75, 1, 1.25]);
     const [reloadTick, setReloadTick] = useState(0);
+    const [pasteOpen, setPasteOpen] = useState(false);
+    const [transcriptDraft, setTranscriptDraft] = useState('');
+    const [transcriptError, setTranscriptError] = useState<string | null>(null);
+    const [importingTranscript, setImportingTranscript] = useState(false);
 
     const hostRef = useRef<HTMLDivElement | null>(null);
     const playerRef = useRef<YTPlayerInstance | null>(null);
     const isPlayingRef = useRef(false);
     const durationRef = useRef(0);
     const currentTimeRef = useRef(0);
+    const playbackRateRef = useRef(1);
+    const lastClockSampleRef = useRef<{ sec: number; atMs: number } | null>(null);
     const autoPauseRef = useRef(true);
     const pausedByLookupRef = useRef(false);
     const pendingSeekRef = useRef<number | null>(null);
@@ -141,6 +158,18 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
     useEffect(() => {
       currentTimeRef.current = currentTime;
     }, [currentTime]);
+
+    useEffect(() => {
+      playbackRateRef.current = playbackRate;
+      lastClockSampleRef.current = null;
+    }, [playbackRate]);
+
+    useEffect(() => {
+      if (!syncEditing) {
+        setPasteOpen(false);
+        setTranscriptError(null);
+      }
+    }, [syncEditing]);
 
     useEffect(() => {
       autoPauseRef.current = autoPauseOnLookup;
@@ -214,6 +243,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
           try {
             player.seekTo(safe, true);
             player.playVideo();
+            lastClockSampleRef.current = { sec: safe, atMs: performance.now() };
             currentTimeRef.current = safe;
             setCurrentTime(safe);
             onTimeUpdateRef.current?.(safe);
@@ -398,19 +428,34 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
     }, [videoId, isOnline, reloadTick, destroyPlayer, emitMeta]);
 
     useEffect(() => {
-      if (!isPlaying || status !== 'ready') return;
+      if (!isPlaying || status !== 'ready') {
+        lastClockSampleRef.current = null;
+        return;
+      }
 
-      // Smooth 80ms cadence when karaoke highlighting is active; lighter cadence otherwise
-      const intervalMs = karaokeEnabled || hasSyncedSentences ? 80 : 600;
+      // Smooth 60ms cadence with bounded monotonic interpolation between YouTube iframe clock ticks
+      const intervalMs = karaokeEnabled || hasSyncedSentences ? 60 : 600;
       const timer = window.setInterval(() => {
         const player = playerRef.current;
         if (!player) return;
         try {
-          const sec = player.getCurrentTime();
-          if (Number.isFinite(sec) && sec >= 0) {
-            currentTimeRef.current = sec;
-            setCurrentTime(sec);
-            onTimeUpdateRef.current?.(sec);
+          const rawSec = player.getCurrentTime();
+          if (Number.isFinite(rawSec) && rawSec >= 0) {
+            const nowMs = performance.now();
+            const prevSample = lastClockSampleRef.current;
+            let smoothSec = rawSec;
+
+            if (!prevSample || Math.abs(rawSec - prevSample.sec) >= 0.005) {
+              lastClockSampleRef.current = { sec: rawSec, atMs: nowMs };
+              smoothSec = rawSec;
+            } else {
+              const elapsedSec = Math.min(0.45, Math.max(0, (nowMs - prevSample.atMs) / 1000));
+              smoothSec = rawSec + elapsedSec * playbackRateRef.current;
+            }
+
+            currentTimeRef.current = smoothSec;
+            setCurrentTime(smoothSec);
+            onTimeUpdateRef.current?.(smoothSec);
           }
           if (durationRef.current <= 0) {
             const dur = player.getDuration();
@@ -450,12 +495,34 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
         const now = player.getCurrentTime();
         const next = Math.max(0, (Number.isFinite(now) ? now : currentTime) + deltaSeconds);
         player.seekTo(next, true);
+        lastClockSampleRef.current = { sec: next, atMs: performance.now() };
         currentTimeRef.current = next;
         setCurrentTime(next);
         onTimeUpdateRef.current?.(next);
         emitMeta(isPlayingRef.current, durationRef.current, next);
       } catch {
         // ignore
+      }
+    };
+
+    const handleApplyPastedTranscript = async () => {
+      if (!onImportTimedTranscript) return;
+      if (!transcriptDraft.trim()) {
+        setTranscriptError('Pega la transcripción con marcas de tiempo (por ejemplo 0:00 ...).');
+        return;
+      }
+      setImportingTranscript(true);
+      setTranscriptError(null);
+      try {
+        const res = await onImportTimedTranscript(transcriptDraft);
+        if (!res.ok) {
+          setTranscriptError(res.message);
+        } else {
+          setTranscriptDraft('');
+          setPasteOpen(false);
+        }
+      } finally {
+        setImportingTranscript(false);
       }
     };
 
@@ -813,26 +880,162 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
 
                 {syncEditing && karaokeEnabled ? (
                   <div
-                    role="status"
-                    className="space-y-2 rounded-[6px] border border-[var(--btn-subtle-border)] bg-[var(--btn-subtle-bg)]/65 p-3 text-xs text-[var(--ink-secondary)]"
+                    role="region"
+                    aria-label="Herramientas de sincronización de karaoke"
+                    className="space-y-3 rounded-[6px] border border-[var(--btn-subtle-border)] bg-[var(--btn-subtle-bg)]/55 p-3 text-xs text-[var(--ink-secondary)]"
                   >
+                    {/* Live offset fine-tuning */}
+                    {onAdjustKaraokeOffset ? (
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[var(--btn-subtle-border)]/70 pb-2.5">
+                        <span className="font-medium text-[var(--ink)]">Ajuste de desfase</span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <EditorialButton
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => onAdjustKaraokeOffset(-1)}
+                            aria-label="Retrasar el texto 1 segundo"
+                            className="!h-6 !px-2 tabular-nums"
+                          >
+                            -1 s
+                          </EditorialButton>
+                          <EditorialButton
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => onAdjustKaraokeOffset(-0.5)}
+                            aria-label="Retrasar el texto medio segundo"
+                            className="!h-6 !px-2 tabular-nums"
+                          >
+                            -0.5 s
+                          </EditorialButton>
+                          <EditorialButton
+                            variant={Math.abs(karaokeOffsetSec) >= 0.05 ? 'subtle' : 'ghost'}
+                            size="xs"
+                            disabled={Math.abs(karaokeOffsetSec) < 0.05}
+                            onClick={onResetKaraokeOffset}
+                            aria-label="Restablecer desfase a cero"
+                            title="Pulsa para volver a 0.0 s"
+                            className="!h-6 !px-2 font-mono tabular-nums"
+                          >
+                            {karaokeOffsetSec > 0 ? `+${karaokeOffsetSec.toFixed(1)} s` : `${karaokeOffsetSec.toFixed(1)} s`}
+                          </EditorialButton>
+                          <EditorialButton
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => onAdjustKaraokeOffset(0.5)}
+                            aria-label="Adelantar el texto medio segundo"
+                            className="!h-6 !px-2 tabular-nums"
+                          >
+                            +0.5 s
+                          </EditorialButton>
+                          <EditorialButton
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => onAdjustKaraokeOffset(1)}
+                            aria-label="Adelantar el texto 1 segundo"
+                            className="!h-6 !px-2 tabular-nums"
+                          >
+                            +1 s
+                          </EditorialButton>
+                        </div>
+                      </div>
+                    ) : null}
+
                     <p className="leading-relaxed">
-                      Mientras suena el video, pulsa <strong className="font-medium text-[var(--ink)]">«Aquí»</strong> junto a la oración que escuchas para fijar su segundo exacto. Con solo 1 o 2 marcas, las demás oraciones se reajustan solas.
+                      Pulsa <strong className="font-medium text-[var(--ink)]">«Aquí»</strong> junto a 2 o más oraciones mientras escuchas (o la tecla <kbd className="rounded-[4px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-1 py-0.5 font-mono text-[10.5px] text-[var(--ink)]">M</kbd>) para que la app aprenda la velocidad real del hablante y elimine el desfase.
                     </p>
+
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
                       <span className="font-medium text-[var(--btn-subtle-ink)] tabular-nums">
                         {anchoredCount} de {totalSentences} oraciones marcadas
                       </span>
-                      {anchoredCount > 0 && onClearSyncMarks ? (
-                        <EditorialButton
-                          variant="destructive"
-                          size="xs"
-                          onClick={onClearSyncMarks}
-                        >
-                          Limpiar marcas
-                        </EditorialButton>
-                      ) : null}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {onMarkNextSentence ? (
+                          <EditorialButton
+                            variant="secondary"
+                            size="xs"
+                            onClick={onMarkNextSentence}
+                            aria-label="Marcar la siguiente oración en el segundo actual"
+                          >
+                            Marcar siguiente (M)
+                          </EditorialButton>
+                        ) : null}
+                        {onImportTimedTranscript ? (
+                          <EditorialButton
+                            variant={pasteOpen ? 'subtle' : 'secondary'}
+                            size="xs"
+                            onClick={() => {
+                              setPasteOpen((v) => !v);
+                              setTranscriptError(null);
+                            }}
+                            aria-expanded={pasteOpen}
+                          >
+                            <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Pegar tiempos</span>
+                          </EditorialButton>
+                        ) : null}
+                        {anchoredCount > 0 && onClearSyncMarks ? (
+                          <EditorialButton
+                            variant="destructive"
+                            size="xs"
+                            onClick={onClearSyncMarks}
+                          >
+                            Limpiar
+                          </EditorialButton>
+                        ) : null}
+                      </div>
                     </div>
+
+                    {pasteOpen && onImportTimedTranscript ? (
+                      <div className="space-y-2 rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-surface)] p-2.5">
+                        <label
+                          htmlFor="timed-transcript-input"
+                          className="block text-[11.5px] font-medium text-[var(--ink)]"
+                        >
+                          Transcripción con tiempos (YouTube «Mostrar transcripción», SRT o VTT)
+                        </label>
+                        <textarea
+                          id="timed-transcript-input"
+                          rows={4}
+                          value={transcriptDraft}
+                          onChange={(e) => {
+                            setTranscriptDraft(e.target.value);
+                            setTranscriptError(null);
+                          }}
+                          placeholder={'0:00\nThere is an idea in my head right now\n0:03\nthat I want to share with you.'}
+                          className="w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-paper)] p-2 font-mono text-[11.5px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+                        />
+                        {transcriptError ? (
+                          <p role="alert" className="text-[11.5px] text-[var(--attention-ink)]">
+                            {transcriptError}
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-[var(--ink-muted)]">
+                            Alinea automáticamente todas las oraciones con sus tiempos exactos en local (sin descargar nada).
+                          </p>
+                        )}
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <EditorialButton
+                            variant="ghost"
+                            size="xs"
+                            disabled={importingTranscript}
+                            onClick={() => {
+                              setPasteOpen(false);
+                              setTranscriptError(null);
+                            }}
+                          >
+                            Cancelar
+                          </EditorialButton>
+                          <EditorialButton
+                            variant="primary"
+                            size="xs"
+                            disabled={importingTranscript}
+                            onClick={() => void handleApplyPastedTranscript()}
+                          >
+                            {importingTranscript ? 'Alineando...' : 'Aplicar tiempos'}
+                          </EditorialButton>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 
