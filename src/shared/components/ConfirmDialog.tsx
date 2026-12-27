@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { EditorialButton } from './ui/EditorialButton';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -45,7 +46,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#24251F]/30 p-4"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onCancel();
@@ -55,12 +56,12 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="editorial-dialog-shadow w-full max-w-md rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] p-6"
+        className="editorial-dialog-shadow w-full max-w-md rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-surface)] p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <h2
             id="confirm-dialog-title"
-            className="font-serif-editorial text-[1.25rem] font-semibold text-[var(--ink)]"
+            className="font-serif-editorial text-[1.35rem] font-medium leading-snug text-[var(--ink)]"
           >
             {title}
           </h2>
@@ -69,14 +70,14 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={busy}
             aria-label="Cerrar diálogo"
-            className="rounded-[4px] p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+            className="rounded-[6px] p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {description ? (
-          <p className="mt-2.5 text-[0.95rem] leading-relaxed text-[var(--ink-muted)]">
+          <p className="mt-3 text-[0.94rem] leading-relaxed text-[var(--ink-secondary)]">
             {description}
           </p>
         ) : null}
@@ -84,27 +85,21 @@ export function ConfirmDialog({
         {children ? <div className="mt-4">{children}</div> : null}
 
         <div className="mt-6 flex flex-wrap justify-end gap-2.5">
-          <button
+          <EditorialButton
             ref={cancelBtnRef}
-            type="button"
+            variant="secondary"
             disabled={busy}
             onClick={onCancel}
-            className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
           >
             {cancelLabel}
-          </button>
-          <button
-            type="button"
+          </EditorialButton>
+          <EditorialButton
+            variant={danger ? 'destructive-solid' : 'primary'}
             disabled={busy}
             onClick={onConfirm}
-            className={`rounded-[6px] px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${
-              danger
-                ? 'bg-[var(--alert)] hover:bg-[var(--alert-hover)]'
-                : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)]'
-            }`}
           >
             {busy ? 'Procesando...' : confirmLabel}
-          </button>
+          </EditorialButton>
         </div>
       </div>
     </div>

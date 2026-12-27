@@ -23,6 +23,9 @@ import {
 import type { ValidationErrorItem } from '../../types/import';
 import type { SpeechActionBridge } from '../../shared/components/ContextPanel';
 import { EmptyState } from '../../shared/components/EmptyState';
+import { EditorialButton } from '../../shared/components/ui/EditorialButton';
+import { MetaPill } from '../../shared/components/ui/MetaPill';
+import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useAppData } from '../../shared/context/AppDataContext';
 import { parseAndValidateDifficultWordsJson } from '../../utils/json-validator';
 import { normalizeTextKey } from '../../utils/normalize';
@@ -107,10 +110,7 @@ export function DifficultView({ speech, renderYouGlish }: DifficultViewProps) {
   const handleExport = async () => {
     try {
       const payload = await createDifficultWordsExportPayload();
-      downloadJsonFile(
-        payload,
-        `palabras-dificiles-${formatBackupDateForFilename()}.json`
-      );
+      downloadJsonFile(payload, `palabras-dificiles-${formatBackupDateForFilename()}.json`);
       showNotice('Palabras difíciles exportadas en formato JSON.');
     } catch (err) {
       showNotice(err instanceof Error ? err.message : 'No se pudo exportar el archivo.', 'error');
@@ -141,14 +141,18 @@ export function DifficultView({ speech, renderYouGlish }: DifficultViewProps) {
 
   if (loading) {
     return (
-      <div role="status" aria-live="polite" className="py-12 text-center text-sm text-[var(--ink-muted)]">
+      <div
+        role="status"
+        aria-live="polite"
+        className="py-16 text-center text-sm text-[var(--ink-muted)]"
+      >
         Cargando palabras difíciles...
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-4xl space-y-7">
       <input
         ref={fileInputRef}
         type="file"
@@ -160,27 +164,26 @@ export function DifficultView({ speech, renderYouGlish }: DifficultViewProps) {
       {difficultWords.length === 0 ? (
         <div className="space-y-4">
           <EmptyState
-            icon={<Bookmark className="h-5 w-5" aria-hidden="true" />}
+            icon={<Bookmark className="h-5 w-5" strokeWidth={1.65} aria-hidden="true" />}
             title="Aún no has guardado palabras difíciles"
             description="Mientras lees un texto o revisas el vocabulario, pulsa cualquier palabra o expresión y selecciona «Guardar en difíciles» para crear tu lista personal de repaso."
             action={
-              <button
-                type="button"
+              <EditorialButton
+                variant="secondary"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 <span>Importar lista JSON</span>
-              </button>
+              </EditorialButton>
             }
           />
 
           {importErrors.length > 0 ? (
             <div
               role="alert"
-              className="mx-auto max-w-lg rounded-[6px] border border-[var(--alert)] bg-[var(--alert-soft)] p-4 text-sm text-[var(--alert)]"
+              className="mx-auto max-w-lg rounded-[6px] border border-[var(--attention)]/35 bg-[var(--attention-soft)] p-4 text-sm text-[var(--attention-ink)]"
             >
-              <div className="flex items-center gap-2 font-semibold">
+              <div className="flex items-center gap-2 font-medium">
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>No se pudo importar el archivo</span>
               </div>
@@ -196,43 +199,37 @@ export function DifficultView({ speech, renderYouGlish }: DifficultViewProps) {
         </div>
       ) : (
         <>
-          <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)] pb-4">
-            <div>
-              <h1 className="font-serif-editorial text-[1.5625rem] font-semibold text-[var(--ink)]">
-                Palabras difíciles
-              </h1>
-              <p className="mt-1 text-sm text-[var(--ink-muted)]">
-                {filteredList.length} de {difficultWords.length} guardadas para repasar. Se
-                conservan aunque elimines o reemplaces el texto original.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void handleExport()}
-                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Exportar JSON</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-1.5 text-sm font-medium text-[var(--accent)] hover:bg-[#dbece1]"
-              >
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                <span>Importar JSON</span>
-              </button>
-            </div>
-          </header>
+          <PageHeader
+            title="Palabras difíciles"
+            description={`${filteredList.length} de ${difficultWords.length} guardadas para repasar. Se conservan de forma independiente aunque elimines o reemplaces el texto original.`}
+            actions={
+              <>
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleExport()}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Exportar JSON</span>
+                </EditorialButton>
+                <EditorialButton
+                  variant="subtle"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Importar JSON</span>
+                </EditorialButton>
+              </>
+            }
+          />
 
           {importErrors.length > 0 ? (
             <div
               role="alert"
-              className="rounded-[6px] border border-[var(--alert)] bg-[var(--alert-soft)] p-4 text-sm text-[var(--alert)]"
+              className="rounded-[6px] border border-[var(--attention)]/35 bg-[var(--attention-soft)] p-4 text-sm text-[var(--attention-ink)]"
             >
-              <div className="flex items-center gap-2 font-semibold">
+              <div className="flex items-center gap-2 font-medium">
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Errores en el archivo de palabras difíciles</span>
               </div>
@@ -246,117 +243,119 @@ export function DifficultView({ speech, renderYouGlish }: DifficultViewProps) {
             </div>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="relative sm:col-span-2 lg:col-span-2">
-              <label htmlFor="difficult-search" className="sr-only">
-                Buscar en palabras difíciles
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
-                aria-hidden="true"
-              />
-              <input
-                id="difficult-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar palabra, oración o nota..."
-                className="w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-sm text-[var(--ink)]"
-              />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="relative sm:col-span-2 lg:col-span-2">
+                <label htmlFor="difficult-search" className="sr-only">
+                  Buscar en palabras difíciles
+                </label>
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="difficult-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar palabra, oración o nota..."
+                  className="h-9 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="difficult-level" className="sr-only">
+                  Filtrar por nivel
+                </label>
+                <select
+                  id="difficult-level"
+                  value={levelFilter}
+                  onChange={(e) => setLevelFilter(e.target.value as CEFRLevel | 'all' | 'none')}
+                  className="h-9 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink)]"
+                >
+                  <option value="all">Todos los niveles</option>
+                  {CEFR_LEVELS.map((l) => (
+                    <option key={l} value={l}>
+                      Nivel {l}
+                    </option>
+                  ))}
+                  <option value="none">Sin nivel</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="difficult-type" className="sr-only">
+                  Filtrar por tipo
+                </label>
+                <select
+                  id="difficult-type"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as VocabType | 'all' | 'none')}
+                  className="h-9 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink)]"
+                >
+                  <option value="all">Todos los tipos</option>
+                  {VOCAB_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {VOCAB_TYPE_LABELS[t]}
+                    </option>
+                  ))}
+                  <option value="none">Sin clasificar</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="difficult-sort" className="sr-only">
+                  Ordenar palabras difíciles
+                </label>
+                <select
+                  id="difficult-sort"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  className="h-9 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink)]"
+                >
+                  <option value="date-desc">Más recientes</option>
+                  <option value="date-asc">Más antiguas</option>
+                  <option value="alpha-asc">Alfabético (A–Z)</option>
+                  <option value="alpha-desc">Alfabético (Z–A)</option>
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="difficult-level" className="sr-only">
-                Filtrar por nivel
-              </label>
-              <select
-                id="difficult-level"
-                value={levelFilter}
-                onChange={(e) => setLevelFilter(e.target.value as CEFRLevel | 'all' | 'none')}
-                className="w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink)]"
-              >
-                <option value="all">Todos los niveles</option>
-                {CEFR_LEVELS.map((l) => (
-                  <option key={l} value={l}>
-                    Nivel {l}
-                  </option>
-                ))}
-                <option value="none">Sin nivel</option>
-              </select>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="mr-1 text-[var(--ink-muted)]">Origen:</span>
+              {(
+                [
+                  ['all', 'Todas'],
+                  ['active', 'De textos activos'],
+                  ['deleted', 'De texto eliminado'],
+                ] as const
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setOriginFilter(val)}
+                  aria-pressed={originFilter === val}
+                  className={`h-7 rounded-[4px] px-2.5 font-medium ${
+                    originFilter === val
+                      ? 'bg-[var(--olive-soft)] text-[var(--olive)]'
+                      : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-
-            <div>
-              <label htmlFor="difficult-type" className="sr-only">
-                Filtrar por tipo
-              </label>
-              <select
-                id="difficult-type"
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value as VocabType | 'all' | 'none')}
-                className="w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink)]"
-              >
-                <option value="all">Todos los tipos</option>
-                {VOCAB_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {VOCAB_TYPE_LABELS[t]}
-                  </option>
-                ))}
-                <option value="none">Sin clasificar</option>
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-1 lg:grid-cols-1">
-              <label htmlFor="difficult-sort" className="sr-only">
-                Ordenar palabras difíciles
-              </label>
-              <select
-                id="difficult-sort"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink)]"
-              >
-                <option value="date-desc">Más recientes</option>
-                <option value="date-asc">Más antiguas</option>
-                <option value="alpha-asc">Alfabético (A–Z)</option>
-                <option value="alpha-desc">Alfabético (Z–A)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[var(--ink-muted)]">Origen:</span>
-            {(
-              [
-                ['all', 'Todas'],
-                ['active', 'De textos activos'],
-                ['deleted', 'De texto eliminado'],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setOriginFilter(val)}
-                aria-pressed={originFilter === val}
-                className={`rounded-[4px] border px-2.5 py-1 font-medium ${
-                  originFilter === val
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                    : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
           </div>
 
           {filteredList.length === 0 ? (
             <div
               role="status"
-              className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] px-6 py-10 text-center text-sm text-[var(--ink-muted)]"
+              className="border-t border-[var(--hairline)] py-14 text-center text-sm text-[var(--ink-secondary)]"
             >
               No hay palabras difíciles que coincidan con tu búsqueda o filtros.
             </div>
           ) : (
-            <ul className="divide-y divide-[var(--border)] rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)]">
+            <ul className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
               {filteredList.map((item) => {
                 const isOrphan = item.origenEliminado || item.textoId === null;
                 return (
@@ -364,51 +363,46 @@ export function DifficultView({ speech, renderYouGlish }: DifficultViewProps) {
                     <button
                       type="button"
                       onClick={() => setSelectedId(item.id)}
-                      className="block w-full px-4 py-4 text-left hover:bg-[var(--bg-paper)]"
+                      className="block w-full rounded-[6px] px-2 py-5 -mx-2 text-left hover:bg-[var(--bg-surface)]/75"
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                          <span className="font-serif-editorial text-[1.125rem] font-semibold text-[var(--ink)]">
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <span className="font-serif-editorial text-[1.2rem] font-medium text-[var(--ink)]">
                             {item.palabra}
                           </span>
-                          <span className="text-sm font-medium text-[var(--accent)]">
+                          <span className="text-[0.95rem] font-medium text-[var(--olive)]">
                             {item.traduccion || 'Sin traducción importada'}
                           </span>
                         </div>
                         <time
                           dateTime={item.guardadaEn}
-                          className="text-xs text-[var(--ink-muted)]"
+                          className="text-xs tabular-nums text-[var(--ink-muted)]"
                         >
                           {formatSavedDate(item.guardadaEn)}
                         </time>
                       </div>
 
-                      <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink)]">
+                      <p className="mt-2 text-[0.94rem] leading-relaxed text-[var(--ink-secondary)]">
                         {item.oracionOriginal}
                       </p>
 
                       {item.nota ? (
-                        <p className="mt-2 flex items-start gap-1.5 text-xs text-[var(--ink-muted)]">
-                          <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                        <p className="mt-2.5 flex items-start gap-1.5 text-xs text-[var(--ink-secondary)]">
+                          <StickyNote
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--attention)]"
+                            aria-hidden="true"
+                          />
                           <span>{item.nota}</span>
                         </p>
                       ) : null}
 
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
                         {item.tipo ? (
-                          <span className="rounded-[4px] bg-[var(--bg-subtle)] px-2 py-0.5 text-[var(--ink)]">
-                            {VOCAB_TYPE_LABELS[item.tipo]}
-                          </span>
+                          <MetaPill tone="neutral">{VOCAB_TYPE_LABELS[item.tipo]}</MetaPill>
                         ) : null}
-                        {item.nivel ? (
-                          <span className="rounded-[4px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)]">
-                            {item.nivel}
-                          </span>
-                        ) : null}
+                        {item.nivel ? <MetaPill tone="olive">{item.nivel}</MetaPill> : null}
                         {isOrphan ? (
-                          <span className="rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[var(--ink-muted)]">
-                            Procedente de un texto eliminado
-                          </span>
+                          <MetaPill tone="attention">Procedente de un texto eliminado</MetaPill>
                         ) : null}
                       </div>
                     </button>

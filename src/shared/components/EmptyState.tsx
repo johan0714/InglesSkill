@@ -10,17 +10,19 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
     <section
-      className="mx-auto my-10 max-w-lg rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] px-6 py-10 text-center"
+      className="mx-auto my-14 max-w-md px-4 py-8 text-center"
       aria-live="polite"
     >
-      <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-[6px] bg-[var(--bg-subtle)] text-[var(--accent)]">
+      <div className="mx-auto mb-5 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--hairline-strong)] bg-[var(--bg-surface)] text-[var(--olive)]">
         {icon}
       </div>
-      <h2 className="font-serif-editorial text-[1.25rem] font-semibold text-[var(--ink)]">
+      <h2 className="font-serif-editorial text-[1.5rem] font-medium leading-snug text-[var(--ink)]">
         {title}
       </h2>
-      <p className="mt-2 text-[0.95rem] leading-relaxed text-[var(--ink-muted)]">{description}</p>
-      {action ? <div className="mt-6 flex justify-center">{action}</div> : null}
+      <p className="mt-3 text-[0.95rem] leading-relaxed text-[var(--ink-secondary)]">
+        {description}
+      </p>
+      {action ? <div className="mt-7 flex justify-center">{action}</div> : null}
     </section>
   );
 }

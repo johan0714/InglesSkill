@@ -27,6 +27,7 @@ import {
   YOUTUBE_TERMS_URL,
 } from '../../services/youglish';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { EditorialButton } from './ui/EditorialButton';
 
 interface YouGlishEmbedProps {
   initialQuery: string;
@@ -130,11 +131,11 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
         const widget = new YG.Widget(widgetDomId, {
           autoStart: 1,
           components: YG_COMPONENTS.CAPTION,
-          backgroundColor: '#FAFAF7',
-          captionColor: '#1A1A1A',
-          queryColor: '#2F6F4E',
-          markerColor: '#E9F2EC',
-          linkColor: '#2F6F4E',
+          backgroundColor: '#F7F5EF',
+          captionColor: '#24251F',
+          queryColor: '#45634D',
+          markerColor: '#E8EEE7',
+          linkColor: '#45634D',
           videoQuality: 'default',
           events: {
             onFetchDone: (event) => {
@@ -195,7 +196,6 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
 
         widgetRef.current = widget;
 
-        // Safety timer in case YouGlish responds with a silent generic failure
         fetchTimeoutRef.current = window.setTimeout(() => {
           if (cancelled) return;
           setStatus((current) => {
@@ -241,7 +241,6 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
       if (speedTimerRef.current !== null) {
         window.clearTimeout(speedTimerRef.current);
       }
-      // Per official YouGlish JS API docs: setSpeed does not guarantee change; wait for onSpeedChange
       speedTimerRef.current = window.setTimeout(() => {
         setSpeedNotice(
           `El reproductor mantiene velocidad ${confirmedSpeed}x (el cambio depende del video de YouTube).`
@@ -255,12 +254,11 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
   return (
     <section
       aria-label={`Ejemplos de pronunciación en YouGlish para ${activeQuery}`}
-      className="space-y-3 rounded-[6px] border border-[var(--border)] bg-[var(--bg-paper)] p-3.5"
+      className="space-y-3.5 rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-paper)] p-4"
     >
-      {/* Header + Accent selector */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-sans text-xs font-semibold text-[var(--ink)]">
+          <h3 className="font-sans text-xs font-medium text-[var(--ink)]">
             Ejemplos reales en YouGlish
           </h3>
           <p className="text-xs text-[var(--ink-muted)]">
@@ -268,7 +266,11 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
           </p>
         </div>
 
-        <div role="group" aria-label="Seleccionar acento de YouGlish" className="flex items-center gap-1">
+        <div
+          role="group"
+          aria-label="Seleccionar acento de YouGlish"
+          className="flex items-center gap-1"
+        >
           {YOUGLISH_ACCENTS.map((acc) => (
             <button
               key={acc}
@@ -277,10 +279,10 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
               onClick={() => setAccent(acc)}
               aria-pressed={accent === acc}
               aria-label={`Cambiar acento de YouGlish a ${YOUGLISH_ACCENT_SHORT[acc]}`}
-              className={`rounded-[4px] border px-2 py-1 text-xs font-medium disabled:opacity-45 ${
+              className={`h-7 rounded-[4px] px-2.5 text-xs font-medium disabled:opacity-45 ${
                 accent === acc
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                  : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink)] hover:bg-[var(--bg-subtle)]'
+                  ? 'bg-[var(--olive)] text-white'
+                  : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
               }`}
             >
               {YOUGLISH_ACCENT_SHORT[acc]}
@@ -289,15 +291,14 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
         </div>
       </div>
 
-      {/* Offline state */}
       {status === 'offline' ? (
         <div
           role="status"
           aria-live="polite"
-          className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 text-sm text-[var(--ink-muted)]"
+          className="rounded-[6px] bg-[var(--bg-surface)] p-4 text-sm text-[var(--ink-secondary)]"
         >
           <div className="flex items-center gap-2 font-medium text-[var(--ink)]">
-            <WifiOff className="h-4 w-4 text-[var(--alert)]" aria-hidden="true" />
+            <WifiOff className="h-4 w-4 text-[var(--attention)]" aria-hidden="true" />
             <span>Sin conexión a internet</span>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed">
@@ -307,41 +308,39 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
         </div>
       ) : null}
 
-      {/* Loading state */}
       {status === 'loading' ? (
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center gap-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-3 text-xs text-[var(--ink-muted)]"
+          className="flex items-center gap-2 rounded-[6px] bg-[var(--bg-surface)] px-3.5 py-3 text-xs text-[var(--ink-secondary)]"
         >
-          <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" aria-hidden="true" />
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--olive)]" aria-hidden="true" />
           <span>Cargando ejemplos reales en YouGlish ({YOUGLISH_ACCENT_SHORT[accent]})...</span>
         </div>
       ) : null}
 
-      {/* Error state + external fallback */}
       {status === 'error' ? (
         <div
           role="alert"
-          className="space-y-3 rounded-[6px] border border-[var(--alert)] bg-[var(--alert-soft)] p-3.5 text-xs text-[var(--alert)]"
+          className="space-y-3 rounded-[6px] border border-[var(--attention)]/35 bg-[var(--attention-soft)] p-3.5 text-xs text-[var(--attention-ink)]"
         >
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>{errorMessage || 'YouGlish no está disponible en este momento.'}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <EditorialButton
+              variant="secondary"
+              size="sm"
               onClick={() => setReloadCounter((c) => c + 1)}
-              className="rounded-[4px] border border-[var(--alert)] bg-[var(--bg-surface)] px-3 py-1.5 font-medium text-[var(--alert)] hover:bg-[var(--alert)] hover:text-white"
             >
               Reintentar
-            </button>
+            </EditorialButton>
             <a
               href={externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--ink)] px-3 py-1.5 font-medium text-white hover:opacity-90"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--ink)] px-3 text-xs font-medium text-white hover:opacity-90"
             >
               <span>Abrir en YouGlish.com</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -350,12 +349,11 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
         </div>
       ) : null}
 
-      {/* Empty results state + explicit alternative search options */}
       {status === 'empty' ? (
         <div
           role="status"
           aria-live="polite"
-          className="space-y-3 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 text-xs text-[var(--ink)]"
+          className="space-y-3 rounded-[6px] bg-[var(--bg-surface)] p-4 text-xs text-[var(--ink)]"
         >
           <p>
             No se encontraron resultados en YouGlish para <strong>"{activeQuery}"</strong> con
@@ -364,19 +362,19 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
 
           {alternativeQueries.length > 0 ? (
             <div className="space-y-2">
-              <p className="text-[var(--ink-muted)]">
+              <p className="text-[var(--ink-secondary)]">
                 Puedes probar una búsqueda alternativa (no se cambia automáticamente):
               </p>
               <div className="flex flex-wrap gap-2">
                 {alternativeQueries.map((opt) => (
-                  <button
+                  <EditorialButton
                     key={opt.query}
-                    type="button"
+                    variant="subtle"
+                    size="sm"
                     onClick={() => setActiveQuery(opt.query)}
-                    className="rounded-[4px] border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] hover:bg-[#dbece1]"
                   >
                     {opt.label}
-                  </button>
+                  </EditorialButton>
                 ))}
               </div>
             </div>
@@ -386,7 +384,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
             <button
               type="button"
               onClick={() => setActiveQuery(initialQuery)}
-              className="text-xs font-medium text-[var(--accent)] underline"
+              className="text-xs font-medium text-[var(--olive)] underline underline-offset-4"
             >
               Volver a la expresión original ("{initialQuery}")
             </button>
@@ -394,7 +392,6 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
         </div>
       ) : null}
 
-      {/* Isolated imperative mount container for YG.Widget (kept visible during loading so YouTube initializes cleanly) */}
       <div
         ref={hostRef}
         className={`w-full overflow-hidden rounded-[4px] ${
@@ -402,20 +399,19 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
         }`}
       />
 
-      {/* Official API programmatic controls */}
       {status === 'ready' ? (
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-            <span aria-live="polite">
-              Ejemplo <strong className="text-[var(--ink)]">{trackNumber}</strong> de{' '}
-              <strong className="text-[var(--ink)]">{totalResults}</strong>
+            <span aria-live="polite" className="tabular-nums">
+              Ejemplo <strong className="font-medium text-[var(--ink)]">{trackNumber}</strong> de{' '}
+              <strong className="font-medium text-[var(--ink)]">{totalResults}</strong>
               {!playerReady ? ' · Preparando reproductor...' : ''}
             </span>
             {activeQuery !== initialQuery ? (
               <button
                 type="button"
                 onClick={() => setActiveQuery(initialQuery)}
-                className="font-medium text-[var(--accent)] underline"
+                className="font-medium text-[var(--olive)] underline underline-offset-4"
               >
                 Volver a "{initialQuery}"
               </button>
@@ -431,79 +427,82 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
           ) : null}
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
+            <EditorialButton
+              variant="secondary"
+              size="sm"
               disabled={trackNumber <= 1}
               onClick={() => widgetRef.current?.previous()}
               aria-label="Ejemplo anterior en YouGlish"
-              className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-40"
             >
               <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Anterior</span>
-            </button>
+            </EditorialButton>
 
             {isPlaying ? (
-              <button
-                type="button"
+              <EditorialButton
+                variant="primary"
+                size="sm"
                 onClick={() => widgetRef.current?.pause()}
                 aria-label="Pausar video de YouGlish"
-                className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
               >
                 <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Pausar</span>
-              </button>
+              </EditorialButton>
             ) : (
-              <button
-                type="button"
+              <EditorialButton
+                variant="primary"
+                size="sm"
                 onClick={() => widgetRef.current?.play()}
                 aria-label="Reproducir video de YouGlish"
-                className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reproducir</span>
-              </button>
+              </EditorialButton>
             )}
 
-            <button
-              type="button"
+            <EditorialButton
+              variant="secondary"
+              size="sm"
               onClick={() => widgetRef.current?.replay()}
               aria-label="Repetir ejemplo actual en YouGlish"
-              className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Repetir</span>
-            </button>
+            </EditorialButton>
 
-            <button
-              type="button"
+            <EditorialButton
+              variant="secondary"
+              size="sm"
               disabled={trackNumber >= totalResults}
               onClick={() => widgetRef.current?.next()}
               aria-label="Siguiente ejemplo en YouGlish"
-              className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-40"
             >
               <span>Siguiente</span>
               <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            </EditorialButton>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-[var(--ink-muted)]">Velocidad YouGlish:</span>
-            {YG_SPEED_OPTIONS.map((rate) => (
-              <button
-                key={rate}
-                type="button"
-                onClick={() => handleSpeedRequest(rate)}
-                aria-pressed={Math.abs(confirmedSpeed - rate) < 0.05}
-                aria-label={`Solicitar velocidad ${rate}x en YouGlish`}
-                className={`rounded-[4px] border px-2 py-0.5 font-medium ${
-                  Math.abs(confirmedSpeed - rate) < 0.05
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                    : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {rate}x
-              </button>
-            ))}
+            {YG_SPEED_OPTIONS.map((rate) => {
+              const active = Math.abs(confirmedSpeed - rate) < 0.05;
+              return (
+                <button
+                  key={rate}
+                  type="button"
+                  onClick={() => handleSpeedRequest(rate)}
+                  aria-pressed={active}
+                  aria-label={`Solicitar velocidad ${rate}x en YouGlish`}
+                  className={`h-7 rounded-[4px] px-2 font-medium tabular-nums ${
+                    active
+                      ? 'bg-[var(--olive-soft)] text-[var(--olive)]'
+                      : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {rate}x
+                </button>
+              );
+            })}
           </div>
 
           {speedNotice ? (
@@ -514,8 +513,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
         </div>
       ) : null}
 
-      {/* External fallback & mandatory legal attributions */}
-      <footer className="space-y-1.5 border-t border-[var(--border)] pt-2.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+      <footer className="space-y-1.5 border-t border-[var(--hairline)] pt-2.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
             Ejemplos proporcionados por{' '}
@@ -523,7 +521,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
               href={YOUGLISH_HOME_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-[var(--accent)] underline"
+              className="font-medium text-[var(--olive)] underline underline-offset-2"
             >
               YouGlish.com
             </a>
@@ -533,7 +531,7 @@ export function YouGlishEmbed({ initialQuery, defaultAccent }: YouGlishEmbedProp
             href={externalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-[var(--accent)] underline"
+            className="inline-flex items-center gap-1 font-medium text-[var(--olive)] underline underline-offset-2"
           >
             <span>Abrir en YouGlish</span>
             <ExternalLink className="h-3 w-3" aria-hidden="true" />

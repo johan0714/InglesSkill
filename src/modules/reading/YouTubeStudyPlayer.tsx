@@ -33,6 +33,7 @@ import {
   type YTPlayerInstance,
 } from '../../services/youtube';
 import { GOOGLE_PRIVACY_URL, YOUTUBE_TERMS_URL } from '../../services/youglish';
+import { EditorialButton } from '../../shared/components/ui/EditorialButton';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 
 export interface YouTubeStudyPlayerHandle {
@@ -281,7 +282,6 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
       };
     }, [videoId, isOnline, reloadTick, destroyPlayer]);
 
-    // Poll playback position cleanly only while playing (updates time indicator & optional sentence sync)
     useEffect(() => {
       if (!isPlaying || status !== 'ready') return;
 
@@ -342,24 +342,23 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
       }
     };
 
-    const externalUrl = videoId
-      ? buildYouTubeExternalUrl(videoId, currentTime)
-      : youtubeUrl;
+    const externalUrl = videoId ? buildYouTubeExternalUrl(videoId, currentTime) : youtubeUrl;
 
     return (
       <section
         aria-label="Reproductor de estudio de YouTube"
-        className={`mt-5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] transition-shadow ${
-          pinned ? 'sticky top-[62px] z-20 editorial-panel-shadow md:top-[116px] lg:top-[64px]' : ''
+        className={`mt-6 rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-surface)] ${
+          pinned
+            ? 'sticky top-[62px] z-20 editorial-sticky-shadow md:top-[114px] lg:top-[68px]'
+            : ''
         }`}
       >
-        {/* Top Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-2.5">
           <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink)]">
-            <Youtube className="h-4 w-4 shrink-0 text-[var(--alert)]" aria-hidden="true" />
+            <Youtube className="h-4 w-4 shrink-0 text-[var(--attention)]" aria-hidden="true" />
             <span>Video de estudio</span>
             {status === 'ready' && duration > 0 ? (
-              <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+              <span className="font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
                 {formatSecondsAsTimestamp(currentTime)} / {formatSecondsAsTimestamp(duration)}
               </span>
             ) : null}
@@ -368,12 +367,13 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
           <div className="flex flex-wrap items-center gap-1">
             {status === 'ready' || status === 'loading' ? (
               <>
-                <button
-                  type="button"
+                <EditorialButton
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setCompact((c) => !c)}
                   aria-pressed={compact}
                   aria-label={compact ? 'Expandir video de YouTube' : 'Compactar video de YouTube'}
-                  className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-paper)] px-2 py-1 text-xs text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+                  className="!h-7 !px-2"
                 >
                   {compact ? (
                     <>
@@ -386,10 +386,11 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                       <span>Compactar</span>
                     </>
                   )}
-                </button>
+                </EditorialButton>
 
-                <button
-                  type="button"
+                <EditorialButton
+                  variant={pinned ? 'subtle' : 'ghost'}
+                  size="sm"
                   onClick={() => setPinned((p) => !p)}
                   aria-pressed={pinned}
                   aria-label={
@@ -397,11 +398,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                       ? 'Desfijar reproductor al desplazarse'
                       : 'Fijar reproductor arriba al desplazarse'
                   }
-                  className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-1 text-xs ${
-                    pinned
-                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--border)] bg-[var(--bg-paper)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                  }`}
+                  className="!h-7 !px-2"
                 >
                   {pinned ? (
                     <Pin className="h-3.5 w-3.5" aria-hidden="true" />
@@ -409,7 +406,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                     <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
                   <span className="hidden sm:inline">{pinned ? 'Fijo' : 'Fijar'}</span>
-                </button>
+                </EditorialButton>
               </>
             ) : null}
 
@@ -417,7 +414,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
               type="button"
               onClick={onEditLink}
               aria-label="Cambiar enlace de YouTube"
-              className="rounded-[4px] p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+              className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -425,22 +422,21 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
               type="button"
               onClick={onRemoveLink}
               aria-label="Quitar video de YouTube de este texto"
-              className="rounded-[4px] p-1 text-[var(--ink-muted)] hover:bg-[var(--alert-soft)] hover:text-[var(--alert)]"
+              className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--attention-soft)] hover:text-[var(--attention-ink)]"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Body */}
-        <div className="p-3.5 space-y-3">
+        <div className="space-y-3 p-4">
           {status === 'offline' ? (
             <div
               role="status"
               aria-live="polite"
-              className="flex items-start gap-2.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-paper)] p-3 text-xs text-[var(--ink-muted)]"
+              className="flex items-start gap-2.5 rounded-[6px] bg-[var(--bg-paper)] p-3 text-xs text-[var(--ink-secondary)]"
             >
-              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[var(--alert)]" aria-hidden="true" />
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[var(--attention)]" aria-hidden="true" />
               <p>
                 El video de YouTube requiere conexión a internet. Puedes seguir leyendo el texto y
                 consultando tu vocabulario sin conexión.
@@ -451,25 +447,25 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
           {status === 'error' ? (
             <div
               role="alert"
-              className="space-y-2.5 rounded-[4px] border border-[var(--alert)] bg-[var(--alert-soft)] p-3 text-xs text-[var(--alert)]"
+              className="space-y-2.5 rounded-[6px] border border-[var(--attention)]/35 bg-[var(--attention-soft)] p-3.5 text-xs text-[var(--attention-ink)]"
             >
               <div className="flex items-start gap-2">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <p>{errorMessage || 'No se pudo cargar el video de YouTube.'}</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setReloadTick((n) => n + 1)}
-                  className="rounded-[4px] border border-[var(--alert)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--alert)] hover:bg-[var(--alert)] hover:text-white"
                 >
                   Reintentar
-                </button>
+                </EditorialButton>
                 <a
                   href={externalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-[4px] bg-[var(--ink)] px-2.5 py-1 font-medium text-white hover:opacity-90"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--ink)] px-3 text-xs font-medium text-white hover:opacity-90"
                 >
                   <span>Abrir en YouTube</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -478,18 +474,17 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
             </div>
           ) : null}
 
-          {/* Player + Controls container (kept mounted while compact so audio never interrupts) */}
           <div
             className={
               status === 'loading' || status === 'ready'
                 ? compact
-                  ? 'flex flex-wrap items-center gap-3'
+                  ? 'flex flex-wrap items-center gap-3.5'
                   : 'space-y-3'
                 : 'hidden'
             }
           >
             <div
-              className={`relative overflow-hidden rounded-[4px] bg-[#141414] ${
+              className={`relative overflow-hidden rounded-[4px] bg-[#1c1d19] ${
                 compact ? 'w-28 shrink-0 aspect-video' : 'w-full aspect-video max-h-[340px]'
               }`}
             >
@@ -498,32 +493,32 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                 <div
                   role="status"
                   aria-live="polite"
-                  className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--bg-paper)]/90 text-xs text-[var(--ink-muted)]"
+                  className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--bg-paper)]/92 text-xs text-[var(--ink-secondary)]"
                 >
-                  <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--olive)]" aria-hidden="true" />
                   {!compact ? <span>Cargando reproductor de YouTube...</span> : null}
                 </div>
               ) : null}
             </div>
 
             {status === 'ready' ? (
-              <div className="flex flex-1 flex-col gap-2">
+              <div className="flex flex-1 flex-col gap-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
+                  <EditorialButton
+                    variant="secondary"
+                    size="sm"
                     onClick={() => handleSeekDelta(-5)}
                     aria-label="Retroceder 5 segundos en el video"
-                    className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>-5 s</span>
-                  </button>
+                  </EditorialButton>
 
-                  <button
-                    type="button"
+                  <EditorialButton
+                    variant="primary"
+                    size="sm"
                     onClick={handleTogglePlay}
                     aria-label={isPlaying ? 'Pausar video de YouTube' : 'Reproducir video de YouTube'}
-                    className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)]"
                   >
                     {isPlaying ? (
                       <>
@@ -536,49 +531,52 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                         <span>Reproducir</span>
                       </>
                     )}
-                  </button>
+                  </EditorialButton>
 
-                  <button
-                    type="button"
+                  <EditorialButton
+                    variant="secondary"
+                    size="sm"
                     onClick={() => handleSeekDelta(5)}
                     aria-label="Adelantar 5 segundos en el video"
-                    className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
                   >
                     <span>+5 s</span>
                     <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                  </EditorialButton>
 
                   <div
                     role="group"
                     aria-label="Velocidad del video de YouTube"
                     className="ml-auto flex items-center gap-1"
                   >
-                    {STUDY_RATES.filter((r) => availableRates.includes(r)).map((rate) => (
-                      <button
-                        key={rate}
-                        type="button"
-                        onClick={() => handleRateChange(rate)}
-                        aria-pressed={Math.abs(playbackRate - rate) < 0.05}
-                        aria-label={`Velocidad ${rate}x en YouTube`}
-                        className={`rounded-[4px] border px-2 py-1 text-xs font-medium ${
-                          Math.abs(playbackRate - rate) < 0.05
-                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                            : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                        }`}
-                      >
-                        {rate}x
-                      </button>
-                    ))}
+                    {STUDY_RATES.filter((r) => availableRates.includes(r)).map((rate) => {
+                      const active = Math.abs(playbackRate - rate) < 0.05;
+                      return (
+                        <button
+                          key={rate}
+                          type="button"
+                          onClick={() => handleRateChange(rate)}
+                          aria-pressed={active}
+                          aria-label={`Velocidad ${rate}x en YouTube`}
+                          className={`h-8 rounded-[6px] px-2.5 text-xs font-medium tabular-nums ${
+                            active
+                              ? 'bg-[var(--olive-soft)] text-[var(--olive)]'
+                              : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          {rate}x
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--ink-muted)]">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--ink-secondary)]">
                     <input
                       type="checkbox"
                       checked={autoPauseOnLookup}
                       onChange={(e) => setAutoPauseOnLookup(e.target.checked)}
-                      className="h-3.5 w-3.5 accent-[var(--accent)]"
+                      className="h-3.5 w-3.5 accent-[var(--olive)]"
                     />
                     <span>Pausar automáticamente al consultar una palabra</span>
                   </label>
@@ -587,7 +585,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                     href={externalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-[var(--accent)] underline"
+                    className="inline-flex items-center gap-1 text-[var(--olive)] underline decoration-[var(--olive)]/40 underline-offset-4 hover:decoration-[var(--olive)]"
                   >
                     <span>Abrir en YouTube</span>
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -598,7 +596,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
           </div>
 
           {!compact ? (
-            <p className="border-t border-[var(--border)] pt-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+            <p className="border-t border-[var(--hairline)] pt-2.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">
               Reproductor oficial incrustado de YouTube (no se descarga ni almacena contenido).
               Sujeto a los{' '}
               <a

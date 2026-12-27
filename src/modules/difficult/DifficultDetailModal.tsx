@@ -16,6 +16,8 @@ import {
 } from '../../types/domain';
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import type { SpeechActionBridge } from '../../shared/components/ContextPanel';
+import { EditorialButton } from '../../shared/components/ui/EditorialButton';
+import { MetaPill } from '../../shared/components/ui/MetaPill';
 import { useAppData } from '../../shared/context/AppDataContext';
 
 interface DifficultDetailModalProps {
@@ -93,7 +95,7 @@ export function DifficultDetailModal({
   return (
     <>
       <div
-        className="fixed inset-0 z-40 flex items-end justify-end bg-black/25 lg:items-stretch"
+        className="fixed inset-0 z-40 flex items-end justify-end bg-[#24251F]/25 lg:items-stretch"
         role="presentation"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
@@ -103,132 +105,120 @@ export function DifficultDetailModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="difficult-detail-title"
-          className="editorial-panel-shadow flex max-h-[88vh] w-full flex-col rounded-t-[6px] border-t border-[var(--border)] bg-[var(--bg-surface)] lg:max-h-none lg:h-full lg:max-w-[460px] lg:rounded-none lg:border-l lg:border-t-0"
+          className="editorial-panel-shadow flex max-h-[88vh] w-full flex-col rounded-t-[6px] border-t border-[var(--hairline)] bg-[var(--bg-surface)] lg:h-full lg:max-h-none lg:max-w-[460px] lg:rounded-none lg:border-l lg:border-t-0"
         >
-          <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
+          <div className="flex items-start justify-between gap-4 border-b border-[var(--hairline)] px-6 py-5">
             <div className="min-w-0">
               <h2
                 id="difficult-detail-title"
-                className="font-serif-editorial text-[1.5625rem] font-semibold leading-tight text-[var(--ink)] break-words"
+                className="font-serif-editorial text-[1.75rem] font-medium leading-[1.15] text-[var(--ink)] break-words"
               >
                 {record.palabra}
               </h2>
-              <p className="mt-1 text-[1.05rem] font-medium text-[var(--accent)]">
+              <p className="mt-1.5 text-[1.05rem] font-medium text-[var(--olive)]">
                 {record.traduccion || 'Sin traducción importada'}
               </p>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <MetaPill tone="neutral">
+                  {record.tipo ? VOCAB_TYPE_LABELS[record.tipo] : 'Sin clasificar'}
+                </MetaPill>
+                <MetaPill tone="olive">
+                  {record.nivel ? `Nivel ${record.nivel}` : 'Nivel no especificado'}
+                </MetaPill>
+                <span className="font-mono text-xs text-[var(--ink-muted)]">
+                  {record.ipa ? record.ipa : 'No disponible'}
+                </span>
+              </div>
             </div>
+
             <button
               ref={closeBtnRef}
               type="button"
               onClick={onClose}
               aria-label="Cerrar detalle de palabra difícil"
-              className="shrink-0 rounded-[4px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+              className="shrink-0 rounded-[6px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
+          <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
             {isOrphan ? (
-              <div className="flex items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--ink)]">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--alert)]" aria-hidden="true" />
+              <div className="flex items-center gap-2 rounded-[6px] bg-[var(--attention-soft)] px-3.5 py-2.5 text-xs text-[var(--attention-ink)]">
+                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Procedente de un texto eliminado o reemplazado (registro independiente).</span>
               </div>
             ) : null}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink)]">
-                Tipo: {record.tipo ? VOCAB_TYPE_LABELS[record.tipo] : 'Sin clasificar'}
-              </span>
-              <span className="rounded-[4px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--accent)]">
-                {record.nivel ? `Nivel ${record.nivel}` : 'Nivel no especificado'}
-              </span>
-            </div>
-
-            <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-paper)] px-4 py-3">
-              <p className="text-xs font-medium text-[var(--ink-muted)]">
-                Transcripción fonética (IPA)
-              </p>
-              <p className="mt-1 font-mono text-sm text-[var(--ink)]">
-                {record.ipa ? record.ipa : 'No disponible'}
-              </p>
-            </div>
-
             <div>
-              <h3 className="font-sans text-xs font-semibold text-[var(--ink-muted)]">
+              <h3 className="font-sans text-[12px] font-medium text-[var(--ink-muted)]">
                 Oración original
               </h3>
-              <blockquote className="mt-1.5 border-l-2 border-[var(--accent)] pl-3.5 text-[0.98rem] leading-relaxed text-[var(--ink)]">
+              <blockquote className="mt-2 border-l-2 border-[var(--olive)] pl-4 text-[1rem] leading-[1.7] text-[var(--ink)]">
                 {record.oracionOriginal}
               </blockquote>
             </div>
 
-            {/* Pronunciation controls */}
             {speech ? (
               <div className="flex flex-wrap items-center gap-2">
                 {isPlaying ? (
-                  <button
-                    type="button"
+                  <EditorialButton
+                    variant="subtle"
                     onClick={speech.pause}
                     aria-label={`Pausar pronunciación de ${record.palabra}`}
-                    className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--accent)] bg-[var(--accent-soft)] px-3.5 py-2 text-sm font-medium text-[var(--accent)]"
                   >
                     <Pause className="h-4 w-4" aria-hidden="true" />
                     <span>Pausar</span>
-                  </button>
+                  </EditorialButton>
                 ) : isPaused ? (
-                  <button
-                    type="button"
+                  <EditorialButton
+                    variant="subtle"
                     onClick={speech.resume}
                     aria-label={`Reanudar pronunciación de ${record.palabra}`}
-                    className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--accent)] bg-[var(--accent-soft)] px-3.5 py-2 text-sm font-medium text-[var(--accent)]"
                   >
                     <Play className="h-4 w-4" aria-hidden="true" />
                     <span>Reanudar</span>
-                  </button>
+                  </EditorialButton>
                 ) : (
-                  <button
-                    type="button"
+                  <EditorialButton
+                    variant="secondary"
                     disabled={!speech.available}
                     onClick={() => speech.speak(record.palabra, speechId)}
                     aria-label={`Escuchar pronunciación de ${record.palabra}`}
-                    className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
                   >
-                    <Volume2 className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                    <Volume2 className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
                     <span>Escuchar palabra</span>
-                  </button>
+                  </EditorialButton>
                 )}
 
-                <button
-                  type="button"
+                <EditorialButton
+                  variant="ghost"
                   disabled={!speech.available}
                   onClick={() => speech.speak(record.oracionOriginal, `difficult-sent-${record.id}`)}
                   aria-label="Escuchar oración original"
-                  className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
                 >
                   <Volume2 className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
                   <span>Escuchar oración</span>
-                </button>
+                </EditorialButton>
 
                 {isPlaying || isPaused ? (
-                  <button
-                    type="button"
+                  <EditorialButton
+                    variant="ghost"
                     onClick={speech.stop}
                     aria-label="Detener reproducción"
-                    className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] px-3 py-2 text-sm text-[var(--ink-muted)]"
                   >
                     <Square className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Detener</span>
-                  </button>
+                  </EditorialButton>
                 ) : null}
               </div>
             ) : null}
 
-            {/* Editable Note */}
-            <div className="border-t border-[var(--border)] pt-4">
+            <div className="border-t border-[var(--hairline)] pt-5">
               <label
                 htmlFor="difficult-note-textarea"
-                className="block text-xs font-semibold text-[var(--ink-muted)]"
+                className="block text-[12px] font-medium text-[var(--ink-muted)]"
               >
                 Nota personal
               </label>
@@ -238,50 +228,48 @@ export function DifficultDetailModal({
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
                 placeholder="Añade un recordatorio de uso, ejemplo propio o truco de memoria..."
-                className="mt-1.5 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-paper)] p-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/70"
+                className="mt-2 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-paper)] p-3 text-sm leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
               />
-              <div className="mt-2 flex justify-end">
-                <button
-                  type="button"
+              <div className="mt-2.5 flex justify-end">
+                <EditorialButton
+                  variant="primary"
+                  size="sm"
                   disabled={savingNote || noteDraft.trim() === (record.nota ?? '')}
                   onClick={() => void handleSaveNote()}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[var(--accent)] px-3.5 py-1.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{savingNote ? 'Guardando...' : 'Guardar nota'}</span>
-                </button>
+                </EditorialButton>
               </div>
             </div>
 
-            {/* YouGlish on demand */}
             {renderYouGlish ? (
-              <div className="border-t border-[var(--border)] pt-4">
+              <div className="border-t border-[var(--hairline)] pt-5">
                 {!showYouGlish ? (
-                  <button
-                    type="button"
+                  <EditorialButton
+                    variant="secondary"
                     onClick={() => setShowYouGlish(true)}
                     aria-label={`Ver ejemplos en YouGlish para ${record.palabra}`}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-paper)] px-4 py-2.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
+                    className="w-full"
                   >
-                    <Youtube className="h-4 w-4 text-[var(--alert)]" aria-hidden="true" />
+                    <Youtube className="h-4 w-4 text-[var(--attention)]" aria-hidden="true" />
                     <span>Ver ejemplos en YouGlish</span>
-                  </button>
+                  </EditorialButton>
                 ) : (
                   renderYouGlish(record.palabra)
                 )}
               </div>
             ) : null}
 
-            {/* Delete */}
-            <div className="border-t border-[var(--border)] pt-4">
-              <button
-                type="button"
+            <div className="border-t border-[var(--hairline)] pt-5">
+              <EditorialButton
+                variant="destructive"
+                size="sm"
                 onClick={() => setConfirmDelete(true)}
-                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--alert)] px-3.5 py-2 text-sm font-medium text-[var(--alert)] hover:bg-[var(--alert-soft)]"
               >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Eliminar de palabras difíciles</span>
-              </button>
+              </EditorialButton>
             </div>
           </div>
         </aside>
@@ -289,7 +277,7 @@ export function DifficultDetailModal({
 
       <ConfirmDialog
         open={confirmDelete}
-        title={`¿Eliminar "${record.palabra}"?`}
+        title={`¿Eliminar «${record.palabra}»?`}
         description="Esta palabra difícil y su nota personal se eliminarán de tu lista de repaso."
         confirmLabel="Eliminar"
         danger

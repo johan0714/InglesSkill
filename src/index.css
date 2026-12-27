@@ -1,38 +1,55 @@
+@import '@fontsource/fraunces/400.css';
 @import '@fontsource/fraunces/500.css';
 @import '@fontsource/fraunces/600.css';
 @import '@fontsource/fraunces/700.css';
+@import '@fontsource/fraunces/400-italic.css';
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
 @import 'tailwindcss';
 
 :root {
-  --bg-paper: #FAFAF7;
+  /* Editorial Learning Studio — Palette */
+  --bg-paper: #F7F5EF;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F2F1EC;
-  --ink: #1A1A1A;
-  --ink-muted: #52524D;
-  --border: #E2E0D8;
-  --border-strong: #C9C6BC;
-  --accent: #2F6F4E;
-  --accent-hover: #24573D;
-  --accent-soft: #E9F2EC;
-  --accent-border: #A8CBB8;
-  --alert: #B4452E;
-  --alert-hover: #943622;
-  --alert-soft: #FBECE8;
+  --bg-subtle: #EFECE4;
+  --bg-hover: #F2EFE7;
 
-  /* Modular scale 1.25 (base 16px) */
-  --text-xs: 0.8rem;       /* 12.8px */
-  --text-base: 1rem;       /* 16px */
-  --text-lg: 1.25rem;      /* 20px */
-  --text-xl: 1.5625rem;    /* 25px */
-  --text-2xl: 1.953rem;    /* 31.25px */
+  --ink: #24251F;
+  --ink-secondary: #63625A;
+  --ink-muted: #77766E;
+
+  --olive: #45634D;
+  --olive-hover: #37503E;
+  --olive-soft: #E8EEE7;
+  --olive-soft-strong: #DCE6DA;
+  --olive-border: #C4D2C2;
+
+  --hairline: #E7E3DA;
+  --hairline-strong: #D5CFC2;
+
+  --attention: #B66B4C;
+  --attention-ink: #995338;
+  --attention-hover: #81432B;
+  --attention-soft: #F5EAE4;
+  --attention-soft-strong: #EED9CE;
+
+  /* Compatibility aliases */
+  --border: var(--hairline);
+  --border-strong: var(--hairline-strong);
+  --accent: var(--olive);
+  --accent-hover: var(--olive-hover);
+  --accent-soft: var(--olive-soft);
+  --accent-border: var(--olive-border);
+  --alert: var(--attention-ink);
+  --alert-hover: var(--attention-hover);
+  --alert-soft: var(--attention-soft);
 
   --radius-sm: 4px;
   --radius-md: 6px;
-  --shadow-panel: 0 8px 28px rgba(26, 26, 26, 0.12);
-  --shadow-dialog: 0 12px 32px rgba(26, 26, 26, 0.16);
+  --shadow-panel: -8px 0 32px rgba(36, 37, 31, 0.08);
+  --shadow-sticky: 0 6px 20px rgba(36, 37, 31, 0.06);
+  --shadow-dialog: 0 16px 40px rgba(36, 37, 31, 0.14);
 }
 
 @layer base {
@@ -41,8 +58,9 @@
     color: var(--ink);
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     font-size: 16px;
-    line-height: 1.6;
+    line-height: 1.65;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
     overflow-x: clip;
   }
 
@@ -59,8 +77,9 @@
   h2,
   h3,
   .font-serif-editorial {
-    font-family: 'Fraunces', Georgia, serif;
-    letter-spacing: -0.015em;
+    font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+    font-optical-sizing: auto;
+    letter-spacing: -0.018em;
   }
 
   button,
@@ -69,15 +88,16 @@
   input,
   textarea {
     transition:
-      background-color 175ms ease,
-      border-color 175ms ease,
-      color 175ms ease,
-      opacity 175ms ease,
-      box-shadow 175ms ease;
+      background-color 165ms ease,
+      border-color 165ms ease,
+      color 165ms ease,
+      opacity 165ms ease,
+      text-decoration-color 165ms ease,
+      box-shadow 165ms ease;
   }
 
   *:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--olive);
     outline-offset: 2px;
   }
 }
@@ -86,37 +106,103 @@
   box-shadow: var(--shadow-panel);
 }
 
+.editorial-sticky-shadow {
+  box-shadow: var(--shadow-sticky);
+}
+
 .editorial-dialog-shadow {
   box-shadow: var(--shadow-dialog);
 }
 
-/* Subtle interactive styling for vocabulary matches (not relying on color alone) */
+/* Editorial interactive reading tokens — fluid printed prose, never button boxes */
 .vocab-match-token {
-  background-color: var(--accent-soft);
-  border-bottom: 1.5px dashed var(--accent);
+  display: inline;
+  padding: 0.04em 0.06em;
+  margin: 0 -0.06em;
   border-radius: 3px;
-  padding: 0 2px;
   color: var(--ink);
   cursor: pointer;
+  background-color: rgba(232, 238, 231, 0.35);
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: rgba(69, 99, 77, 0.45);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: auto;
 }
 
-.vocab-match-token:hover,
+.vocab-match-token:hover {
+  background-color: var(--olive-soft);
+  text-decoration-color: var(--olive);
+}
+
 .vocab-match-token[data-active='true'] {
-  background-color: #d6eadc;
-  border-bottom-style: solid;
+  background-color: var(--olive-soft-strong);
+  text-decoration-color: var(--olive);
+  text-decoration-thickness: 2px;
 }
 
-.plain-word-token {
+/* Saved difficult word / expression — distinct terracotta editorial underline + accessible dot marker */
+.saved-word-token {
+  display: inline;
+  padding: 0.04em 0.08em;
+  margin: 0 -0.06em;
   border-radius: 3px;
-  padding: 0 1px;
+  color: var(--ink);
   cursor: pointer;
-  border-bottom: 1px solid transparent;
+  background-color: rgba(245, 234, 228, 0.55);
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: var(--attention);
+  text-decoration-thickness: 1.75px;
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: auto;
 }
 
-.plain-word-token:hover,
+.saved-word-token::after {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 2px;
+  vertical-align: super;
+  border-radius: 9999px;
+  background-color: var(--attention);
+}
+
+.saved-word-token:hover {
+  background-color: var(--attention-soft);
+  text-decoration-color: var(--attention-ink);
+}
+
+.saved-word-token[data-active='true'] {
+  background-color: var(--attention-soft-strong);
+  text-decoration-color: var(--attention-ink);
+  text-decoration-thickness: 2px;
+}
+
+/* Plain unannotated words — pure printed text at rest, subtle hint on hover/focus */
+.plain-word-token {
+  display: inline;
+  padding: 0.03em 0.03em;
+  margin: 0 -0.03em;
+  border-radius: 3px;
+  color: inherit;
+  cursor: pointer;
+  text-decoration-line: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.plain-word-token:hover {
+  background-color: rgba(239, 236, 228, 0.72);
+  text-decoration-color: var(--hairline-strong);
+}
+
 .plain-word-token[data-active='true'] {
   background-color: var(--bg-subtle);
-  border-bottom-color: var(--border-strong);
+  text-decoration-color: var(--ink-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

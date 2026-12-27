@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   BookOpen,
-  Clock,
   Eye,
   EyeOff,
   FilePlus2,
@@ -26,6 +25,7 @@ import {
   type SpeechActionBridge,
 } from '../../shared/components/ContextPanel';
 import { EmptyState } from '../../shared/components/EmptyState';
+import { EditorialButton } from '../../shared/components/ui/EditorialButton';
 import { useAppData } from '../../shared/context/AppDataContext';
 import { useOnlineStatus } from '../../shared/hooks/useOnlineStatus';
 import {
@@ -55,6 +55,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
     updateSettings,
     removeText,
     setTextYouTubeUrl,
+    findDifficultMatch,
     showNotice,
   } = useAppData();
 
@@ -191,7 +192,11 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
 
   if (loading) {
     return (
-      <div role="status" aria-live="polite" className="py-12 text-center text-sm text-[var(--ink-muted)]">
+      <div
+        role="status"
+        aria-live="polite"
+        className="py-16 text-center text-sm text-[var(--ink-muted)]"
+      >
         Cargando tu biblioteca local...
       </div>
     );
@@ -200,32 +205,28 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
   if (!activeText) {
     return (
       <EmptyState
-        icon={<BookOpen className="h-5 w-5" aria-hidden="true" />}
+        icon={<BookOpen className="h-5 w-5" strokeWidth={1.65} aria-hidden="true" />}
         title="Todavía no has importado ningún texto"
         description="Importa un archivo JSON con oraciones en inglés, su traducción al español y el vocabulario clave para empezar a leer y estudiar en contexto."
         action={
-          <button
-            type="button"
-            onClick={() => onOpenImport(null)}
-            className="inline-flex items-center gap-2 rounded-[6px] bg-[var(--accent)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)]"
-          >
+          <EditorialButton variant="primary" onClick={() => onOpenImport(null)}>
             <FilePlus2 className="h-4 w-4" aria-hidden="true" />
             <span>Importar JSON</span>
-          </button>
+          </EditorialButton>
         }
       />
     );
   }
 
   return (
-    <div className="mx-auto max-w-[68ch]">
-      {/* Reading Controls Bar */}
-      <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-5">
+    <div className="mx-auto max-w-[66ch]">
+      {/* Quiet Editorial Controls Strip with Clear 3-Tier Action Hierarchy */}
+      <div className="space-y-4">
         {texts.length > 1 ? (
-          <div>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
             <label
               htmlFor="reading-text-selector"
-              className="block text-xs font-medium text-[var(--ink-muted)]"
+              className="shrink-0 text-xs font-medium text-[var(--ink-muted)]"
             >
               Texto seleccionado ({texts.length} disponibles)
             </label>
@@ -237,7 +238,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                 setPanelTarget(null);
                 setActiveMarker(null);
               }}
-              className="mt-1 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink)]"
+              className="h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink)]"
             >
               {texts.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -248,73 +249,69 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+        <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3 border-b border-[var(--hairline)] pb-4">
+          {/* Reading view preferences (quiet ghost controls) */}
+          <div className="flex flex-wrap items-center gap-1">
+            <EditorialButton
+              variant="ghost"
+              size="sm"
               onClick={handleToggleTranslations}
               aria-pressed={settings.ocultarTraducciones}
-              className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
             >
               {settings.ocultarTraducciones ? (
                 <>
-                  <Eye className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                  <Eye className="h-3.5 w-3.5 text-[var(--olive)]" aria-hidden="true" />
                   <span>Mostrar traducciones</span>
                 </>
               ) : (
                 <>
-                  <EyeOff className="h-4 w-4 text-[var(--ink-muted)]" aria-hidden="true" />
+                  <EyeOff className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
                   <span>Ocultar traducciones</span>
                 </>
               )}
-            </button>
+            </EditorialButton>
 
             {!activeText.youtubeUrl && !editingYtLink ? (
-              <button
-                type="button"
-                onClick={handleOpenYtEditor}
-                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
-              >
-                <Youtube className="h-4 w-4 text-[var(--alert)]" aria-hidden="true" />
+              <EditorialButton variant="ghost" size="sm" onClick={handleOpenYtEditor}>
+                <Youtube className="h-3.5 w-3.5 text-[var(--attention)]" aria-hidden="true" />
                 <span>Añadir video YouTube</span>
-              </button>
+              </EditorialButton>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenImport(null)}
-              className="inline-flex items-center gap-1.5 rounded-[6px] bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)]"
-            >
-              <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+          {/* Document actions: 1 primary, 1 secondary, 1 quiet destructive */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <EditorialButton variant="primary" size="sm" onClick={() => onOpenImport(null)}>
+              <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Importar JSON</span>
-            </button>
-            <button
-              type="button"
+            </EditorialButton>
+
+            <EditorialButton
+              variant="secondary"
+              size="sm"
               onClick={() => onOpenImport(activeText)}
               aria-label={`Reemplazar el texto ${activeText.titulo}`}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RefreshCw className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
               <span>Reemplazar</span>
-            </button>
-            <button
-              type="button"
+            </EditorialButton>
+
+            <EditorialButton
+              variant="destructive"
+              size="sm"
               onClick={() => setConfirmDeleteOpen(true)}
               aria-label={`Eliminar el texto ${activeText.titulo}`}
-              className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--alert)] hover:border-[var(--alert)] hover:bg-[var(--alert-soft)]"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Eliminar</span>
-            </button>
+            </EditorialButton>
           </div>
         </div>
 
         {speech && !speech.available && speech.unavailableReason ? (
           <p
             role="status"
-            className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs text-[var(--ink-muted)]"
+            className="rounded-[6px] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs text-[var(--ink-secondary)]"
           >
             {speech.unavailableReason}
           </p>
@@ -323,7 +320,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         {speech && speech.status === 'error' && speech.errorMessage ? (
           <p
             role="alert"
-            className="rounded-[6px] border border-[var(--alert)] bg-[var(--alert-soft)] px-3.5 py-2 text-xs text-[var(--alert)]"
+            className="rounded-[6px] border border-[var(--attention)]/35 bg-[var(--attention-soft)] px-4 py-2.5 text-xs text-[var(--attention-ink)]"
           >
             {speech.errorMessage}
           </p>
@@ -332,13 +329,13 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         {editingYtLink ? (
           <form
             onSubmit={(e) => void handleSaveYtLink(e)}
-            className="space-y-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5"
+            className="space-y-2.5 rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-surface)] p-4"
           >
             <label
               htmlFor="youtube-link-input"
-              className="block text-xs font-semibold text-[var(--ink)]"
+              className="block text-xs font-medium text-[var(--ink)]"
             >
-              Enlace de YouTube para "{activeText.titulo}"
+              Enlace de YouTube para «{activeText.titulo}»
             </label>
             <div className="flex flex-wrap gap-2">
               <input
@@ -350,29 +347,25 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                   setYtFormError(null);
                 }}
                 placeholder="https://www.youtube.com/watch?v=..."
-                className="min-w-0 flex-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-paper)] px-3 py-1.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]/70"
+                className="h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-paper)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
               />
-              <button
-                type="submit"
-                disabled={savingYt}
-                className="rounded-[6px] bg-[var(--accent)] px-3.5 py-1.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
-              >
+              <EditorialButton type="submit" variant="primary" size="md" disabled={savingYt}>
                 {savingYt ? 'Guardando...' : 'Guardar video'}
-              </button>
-              <button
-                type="button"
+              </EditorialButton>
+              <EditorialButton
+                variant="ghost"
+                size="md"
                 disabled={savingYt}
                 onClick={() => {
                   setEditingYtLink(false);
                   setYtFormError(null);
                 }}
-                className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
               >
                 Cancelar
-              </button>
+              </EditorialButton>
             </div>
             {ytFormError ? (
-              <p role="alert" className="text-xs text-[var(--alert)]">
+              <p role="alert" className="text-xs text-[var(--attention-ink)]">
                 {ytFormError}
               </p>
             ) : (
@@ -399,26 +392,53 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         />
       ) : null}
 
-      {/* Editorial Reading Canvas */}
-      <article className="pt-7">
-        <header className="mb-8">
-          <h1 className="font-serif-editorial text-[1.953rem] font-semibold leading-tight text-[var(--ink)]">
+      {/* Editorial Reading Canvas — Book-like Proportions & Typographic Hierarchy */}
+      <article className="pt-9 pb-8 md:pt-12">
+        <header className="mb-10 border-b border-[var(--hairline)] pb-7">
+          <h1 className="font-serif-editorial text-[2rem] font-medium leading-[1.16] tracking-[-0.022em] text-[var(--ink)] sm:text-[2.35rem]">
             {activeText.titulo}
           </h1>
-          <p className="mt-2 text-sm text-[var(--ink-muted)]">
-            Pulsa cualquier palabra o expresión subrayada para ver su significado en contexto y
-            escuchar su pronunciación.
-          </p>
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-[var(--ink-muted)]">
+            <span>
+              {paragraphs.length === 1 ? '1 párrafo' : `${paragraphs.length} párrafos`}
+            </span>
+            <span>
+              {activeVerbs.length === 1
+                ? '1 expresión anotada'
+                : `${activeVerbs.length} expresiones anotadas`}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="inline-block h-[2px] w-3.5 rounded-full bg-[var(--olive)]/60"
+              />
+              <span>Vocabulario</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--attention)]"
+              />
+              <span>En difíciles</span>
+            </span>
+          </div>
         </header>
 
-        <div className="space-y-9">
+        <div className="space-y-12">
           {paragraphs.map(([paragraphNumber, items], pIndex) => (
             <section
               key={paragraphNumber}
               aria-label={`Párrafo ${paragraphNumber}`}
-              className={pIndex > 0 ? 'border-t border-[var(--border)] pt-7' : ''}
             >
-              <div className="space-y-5">
+              {pIndex > 0 ? (
+                <div
+                  aria-hidden="true"
+                  className="mx-auto mb-10 h-px w-10 bg-[var(--hairline-strong)]"
+                />
+              ) : null}
+
+              <div className="space-y-7">
                 {items.map((sentence) => {
                   const speechId = `sentence-${sentence.id}`;
                   const isPlaying =
@@ -434,30 +454,31 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                     <div
                       key={sentence.id}
                       data-video-active={isVideoSynced ? 'true' : 'false'}
-                      className={`group flex items-start gap-3 transition-colors ${
+                      className={`group flex items-start gap-3 sm:gap-4 transition-colors ${
                         isVideoSynced
-                          ? 'rounded-[4px] border-l-2 border-[var(--accent)] bg-[var(--accent-soft)]/45 py-1.5 pl-3 pr-2'
+                          ? 'rounded-[6px] border-l-2 border-[var(--olive)] bg-[var(--olive-soft)]/55 py-2 pl-3 pr-3'
                           : ''
                       }`}
                     >
-                      <div className="flex shrink-0 flex-col items-center gap-1 pt-1">
+                      {/* Margin-integrated quiet audio & timestamp controls */}
+                      <div className="flex w-8 shrink-0 flex-col items-center gap-1 pt-1">
                         {isPlaying ? (
                           <button
                             type="button"
                             onClick={speech?.pause}
                             aria-label={`Pausar lectura de la oración: ${sentence.en}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--olive-soft)] text-[var(--olive)] hover:bg-[var(--olive-soft-strong)]"
                           >
-                            <Pause className="h-4 w-4" aria-hidden="true" />
+                            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         ) : isPaused ? (
                           <button
                             type="button"
                             onClick={speech?.resume}
                             aria-label={`Reanudar lectura de la oración: ${sentence.en}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                            className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--olive-soft)] text-[var(--olive)] hover:bg-[var(--olive-soft-strong)]"
                           >
-                            <Play className="h-4 w-4" aria-hidden="true" />
+                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         ) : (
                           <button
@@ -465,9 +486,9 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                             disabled={!speech || !speech.available}
                             onClick={() => speech?.speak(sentence.en, speechId)}
                             aria-label={`Escuchar oración: ${sentence.en}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45"
+                            className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-muted)]/70 hover:bg-[var(--olive-soft)]/80 hover:text-[var(--olive)] group-hover:text-[var(--ink-secondary)] disabled:cursor-not-allowed disabled:opacity-30"
                           >
-                            <Volume2 className="h-4 w-4" aria-hidden="true" />
+                            <Volume2 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
                           </button>
                         )}
 
@@ -476,9 +497,9 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                             type="button"
                             onClick={speech?.stop}
                             aria-label="Detener reproducción de la oración"
-                            className="flex h-7 w-8 items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:text-[var(--alert)]"
+                            className="flex h-6 w-6 items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--attention-soft)] hover:text-[var(--attention-ink)]"
                           >
-                            <Square className="h-3 w-3" aria-hidden="true" />
+                            <Square className="h-2.5 w-2.5" aria-hidden="true" />
                           </button>
                         ) : null}
 
@@ -489,10 +510,9 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                             onClick={() => ytPlayerRef.current?.seekToAndPlay(sentence.inicio!)}
                             aria-label={`Ir al minuto ${formatSecondsAsTimestamp(sentence.inicio)} en el video de YouTube`}
                             title="Ir a este momento en el video"
-                            className="inline-flex items-center gap-0.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-45"
+                            className="rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] tabular-nums text-[var(--ink-muted)] hover:bg-[var(--olive-soft)] hover:text-[var(--olive)] disabled:opacity-35"
                           >
-                            <Clock className="h-2.5 w-2.5" aria-hidden="true" />
-                            <span>{formatSecondsAsTimestamp(sentence.inicio)}</span>
+                            {formatSecondsAsTimestamp(sentence.inicio)}
                           </button>
                         ) : null}
                       </div>
@@ -503,6 +523,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                           text={sentence.en}
                           verbs={activeVerbs}
                           activeSelection={activeMarker}
+                          isSavedTerm={(term) => Boolean(findDifficultMatch(term, sentence.en))}
                           onSelectVerb={(seg, el) => {
                             ytPlayerRef.current?.pauseForLookup();
                             setTriggerEl(el);
@@ -539,7 +560,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                         />
 
                         {!settings.ocultarTraducciones ? (
-                          <p className="mt-1.5 text-[0.95rem] leading-relaxed text-[var(--ink-muted)]">
+                          <p className="mt-2 text-[0.94rem] leading-[1.68] text-[var(--ink-secondary)]">
                             {sentence.es}
                           </p>
                         ) : null}
@@ -567,7 +588,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
 
       <ConfirmDialog
         open={confirmDeleteOpen}
-        title={`¿Eliminar "${activeText.titulo}"?`}
+        title={`¿Eliminar «${activeText.titulo}»?`}
         description="Se eliminarán este texto, sus oraciones y su vocabulario asociado. Todas las palabras que guardaste en «Palabras difíciles» se conservarán intactas."
         confirmLabel="Eliminar texto"
         danger

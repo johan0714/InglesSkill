@@ -23,6 +23,9 @@ import {
   type SpeechActionBridge,
 } from '../../shared/components/ContextPanel';
 import { EmptyState } from '../../shared/components/EmptyState';
+import { EditorialButton } from '../../shared/components/ui/EditorialButton';
+import { MetaPill } from '../../shared/components/ui/MetaPill';
+import { PageHeader } from '../../shared/components/ui/PageHeader';
 import { useAppData } from '../../shared/context/AppDataContext';
 import { sentenceContainsVerb } from '../../utils/expression-matcher';
 import { normalizeTextKey } from '../../utils/normalize';
@@ -77,7 +80,6 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
     return map;
   }, [sentences]);
 
-  // Precomputed normalized fields for high performance with hundreds/thousands of records
   const indexedVerbs = useMemo(() => {
     return verbs.map((v) => ({
       verb: v,
@@ -151,7 +153,11 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
 
   if (loading) {
     return (
-      <div role="status" aria-live="polite" className="py-12 text-center text-sm text-[var(--ink-muted)]">
+      <div
+        role="status"
+        aria-live="polite"
+        className="py-16 text-center text-sm text-[var(--ink-muted)]"
+      >
         Cargando vocabulario...
       </div>
     );
@@ -160,58 +166,49 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
   if (verbs.length === 0) {
     return (
       <EmptyState
-        icon={<Library className="h-5 w-5" aria-hidden="true" />}
+        icon={<Library className="h-5 w-5" strokeWidth={1.65} aria-hidden="true" />}
         title="Tu vocabulario está vacío"
         description="Importa un archivo JSON con textos y vocabulario para consultarlo, filtrarlo por nivel y escucharlo desde aquí."
         action={
-          <button
-            type="button"
-            onClick={onOpenImport}
-            className="inline-flex items-center gap-2 rounded-[6px] bg-[var(--accent)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)]"
-          >
+          <EditorialButton variant="primary" onClick={onOpenImport}>
             <FilePlus2 className="h-4 w-4" aria-hidden="true" />
             <span>Importar JSON</span>
-          </button>
+          </EditorialButton>
         }
       />
     );
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)] pb-4">
-        <div>
-          <h1 className="font-serif-editorial text-[1.5625rem] font-semibold text-[var(--ink)]">
-            Vocabulario
-          </h1>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            {filteredVerbs.length} de {verbs.length} elementos disponibles en todos tus textos.
-          </p>
-        </div>
+    <div className="mx-auto max-w-4xl space-y-7">
+      <PageHeader
+        title="Vocabulario"
+        description={`${filteredVerbs.length} de ${verbs.length} elementos disponibles en todos tus textos.`}
+        actions={
+          <EditorialButton
+            variant="secondary"
+            size="sm"
+            onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+            aria-label={sortDir === 'asc' ? 'Ordenar de Z a A' : 'Ordenar de A a Z'}
+          >
+            {sortDir === 'asc' ? (
+              <>
+                <ArrowDownAZ className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
+                <span>Orden A–Z</span>
+              </>
+            ) : (
+              <>
+                <ArrowUpZA className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
+                <span>Orden Z–A</span>
+              </>
+            )}
+          </EditorialButton>
+        }
+      />
 
-        <button
-          type="button"
-          onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
-          aria-label={sortDir === 'asc' ? 'Ordenar de Z a A' : 'Ordenar de A a Z'}
-          className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
-        >
-          {sortDir === 'asc' ? (
-            <>
-              <ArrowDownAZ className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-              <span>Orden A–Z</span>
-            </>
-          ) : (
-            <>
-              <ArrowUpZA className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-              <span>Orden Z–A</span>
-            </>
-          )}
-        </button>
-      </header>
-
-      {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative">
+      {/* Clean aligned filter bar */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="relative sm:col-span-2 lg:col-span-2">
           <label htmlFor="vocab-search" className="sr-only">
             Buscar palabra o traducción
           </label>
@@ -225,7 +222,7 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar palabra o traducción..."
-            className="w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+            className="h-9 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
           />
         </div>
 
@@ -237,7 +234,7 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
             id="vocab-filter-text"
             value={selectedTextId}
             onChange={(e) => setSelectedTextId(e.target.value)}
-            className="w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink)]"
+            className="h-9 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink)]"
           >
             <option value="all">Todos los textos</option>
             {texts.map((t) => (
@@ -256,7 +253,7 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
             id="vocab-filter-level"
             value={selectedLevel}
             onChange={(e) => setSelectedLevel(e.target.value as CEFRLevel | 'all')}
-            className="w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink)]"
+            className="h-9 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink)]"
           >
             <option value="all">Todos los niveles</option>
             {CEFR_LEVELS.map((lvl) => (
@@ -275,7 +272,7 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
             id="vocab-filter-type"
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value as VocabType | 'all')}
-            className="w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--ink)]"
+            className="h-9 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--ink)]"
           >
             <option value="all">Todos los tipos</option>
             {VOCAB_TYPES.map((type) => (
@@ -290,13 +287,14 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
       {filteredVerbs.length === 0 ? (
         <div
           role="status"
-          className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] px-6 py-10 text-center text-sm text-[var(--ink-muted)]"
+          className="border-t border-[var(--hairline)] py-14 text-center text-sm text-[var(--ink-secondary)]"
         >
           No hay coincidencias con los filtros seleccionados.
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-[var(--border)] rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)]">
+          {/* Open editorial glossary list (no outer card clutter) */}
+          <ul className="divide-y divide-[var(--hairline)] border-t border-b border-[var(--hairline)]">
             {visibleItems.map(({ verb, textTitle }) => {
               const ctx = resolveContextSentence(verb);
               const isDifficult = Boolean(findDifficultMatch(verb.verbo, ctx.text));
@@ -304,7 +302,7 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
               return (
                 <li
                   key={verb.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 hover:bg-[var(--bg-paper)]"
+                  className="group flex flex-wrap items-center justify-between gap-3 py-4 hover:bg-[var(--bg-surface)]/70 px-2 -mx-2 rounded-[6px]"
                 >
                   <button
                     type="button"
@@ -321,34 +319,36 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
                     }}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                      <span className="font-serif-editorial text-[1.08rem] font-semibold text-[var(--ink)]">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span className="font-serif-editorial text-[1.15rem] font-medium text-[var(--ink)]">
                         {verb.verbo}
                       </span>
-                      <span className="text-sm text-[var(--accent)]">{verb.es}</span>
+                      <span className="text-[0.95rem] text-[var(--olive)]">{verb.es}</span>
+                      {verb.ipa ? (
+                        <span className="font-mono text-xs text-[var(--ink-muted)]">{verb.ipa}</span>
+                      ) : null}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
-                      <span className="rounded-[4px] bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--ink)]">
-                        {VOCAB_TYPE_LABELS[verb.tipo]}
-                      </span>
-                      <span className="rounded-[4px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)]">
-                        {verb.nivel}
-                      </span>
-                      {verb.ipa ? <span className="font-mono">{verb.ipa}</span> : null}
-                      {textTitle ? <span className="truncate max-w-[24ch]">{textTitle}</span> : null}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
+                      <MetaPill tone="neutral">{VOCAB_TYPE_LABELS[verb.tipo]}</MetaPill>
+                      <MetaPill tone="olive">{verb.nivel}</MetaPill>
+                      {textTitle ? (
+                        <span className="max-w-[30ch] truncate text-[var(--ink-muted)]">
+                          {textTitle}
+                        </span>
+                      ) : null}
                     </div>
                   </button>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     {speech ? (
                       <button
                         type="button"
                         disabled={!speech.available}
                         onClick={() => speech.speak(verb.verbo, `vocab-${verb.id}`)}
                         aria-label={`Escuchar pronunciación de ${verb.verbo}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-45"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-muted)] hover:bg-[var(--olive-soft)] hover:text-[var(--olive)] disabled:opacity-35"
                       >
-                        <Volume2 className="h-4 w-4" aria-hidden="true" />
+                        <Volume2 className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
                       </button>
                     ) : null}
 
@@ -361,16 +361,16 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
                           : `Marcar ${verb.verbo} como difícil`
                       }
                       aria-pressed={isDifficult}
-                      className={`flex h-8 w-8 items-center justify-center rounded-[6px] border ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-full ${
                         isDifficult
-                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                          : 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--ink-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+                          ? 'bg-[var(--attention-soft)] text-[var(--attention-ink)]'
+                          : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
                       }`}
                     >
                       {isDifficult ? (
-                        <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                        <BookmarkCheck className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
                       ) : (
-                        <Bookmark className="h-4 w-4" aria-hidden="true" />
+                        <Bookmark className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
                       )}
                     </button>
                   </div>
@@ -381,13 +381,12 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
 
           {visibleCount < filteredVerbs.length ? (
             <div className="flex justify-center pt-2">
-              <button
-                type="button"
+              <EditorialButton
+                variant="secondary"
                 onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-                className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)]"
               >
                 Mostrar más ({filteredVerbs.length - visibleCount} restantes)
-              </button>
+              </EditorialButton>
             </div>
           ) : null}
         </>

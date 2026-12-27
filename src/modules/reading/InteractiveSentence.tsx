@@ -17,6 +17,7 @@ interface InteractiveSentenceProps {
   text: string;
   verbs: VerbRecord[];
   activeSelection?: ActiveSelectionMarker | null;
+  isSavedTerm?: (term: string) => boolean;
   onSelectVerb: (segment: MatchedExpressionSegment, triggerEl: HTMLElement) => void;
   onSelectPlainWord: (segment: PlainWordSegment, triggerEl: HTMLElement) => void;
 }
@@ -26,13 +27,14 @@ export function InteractiveSentence({
   text,
   verbs,
   activeSelection = null,
+  isSavedTerm,
   onSelectVerb,
   onSelectPlainWord,
 }: InteractiveSentenceProps) {
   const segments = useMemo(() => segmentSentenceWithVocabulary(text, verbs), [text, verbs]);
 
   return (
-    <p className="text-[1.125rem] leading-[1.72] text-[var(--ink)] break-words">
+    <p className="text-[1.15rem] leading-[1.82] tracking-[-0.006em] text-[var(--ink)] break-words sm:text-[1.2rem]">
       {segments.map((seg) => {
         if (seg.type === 'separator') {
           return <span key={`sep-${seg.start}`}>{seg.text}</span>;
@@ -45,6 +47,7 @@ export function InteractiveSentence({
           activeSelection.end === seg.end;
 
         if (seg.type === 'match') {
+          const saved = isSavedTerm ? isSavedTerm(seg.verb.verbo) : false;
           const parts: { key: string; text: string; isWord: boolean }[] = [];
           let cursor = seg.start;
           for (const w of seg.words) {
@@ -75,10 +78,15 @@ export function InteractiveSentence({
               key={`m-${seg.start}-${seg.end}`}
               type="button"
               data-active={isActive ? 'true' : 'false'}
+              data-saved={saved ? 'true' : 'false'}
               data-vocab-id={seg.verb.id}
               onClick={(e) => onSelectVerb(seg, e.currentTarget)}
-              aria-label={`Consultar expresión "${seg.verb.verbo}"`}
-              className="vocab-match-token inline text-left font-normal"
+              aria-label={
+                saved
+                  ? `Consultar expresión "${seg.verb.verbo}" (guardada en difíciles)`
+                  : `Consultar expresión "${seg.verb.verbo}"`
+              }
+              className={`${saved ? 'saved-word-token' : 'vocab-match-token'} text-left font-normal`}
             >
               {parts.map((part) =>
                 part.isWord ? (
@@ -93,14 +101,20 @@ export function InteractiveSentence({
           );
         }
 
+        const plainSaved = isSavedTerm ? isSavedTerm(seg.text) : false;
         return (
           <button
             key={`w-${seg.start}-${seg.end}`}
             type="button"
             data-active={isActive ? 'true' : 'false'}
+            data-saved={plainSaved ? 'true' : 'false'}
             onClick={(e) => onSelectPlainWord(seg, e.currentTarget)}
-            aria-label={`Consultar palabra "${seg.text}"`}
-            className="plain-word-token inline text-left font-normal"
+            aria-label={
+              plainSaved
+                ? `Consultar palabra "${seg.text}" (guardada en difíciles)`
+                : `Consultar palabra "${seg.text}"`
+            }
+            className={`${plainSaved ? 'saved-word-token' : 'plain-word-token'} text-left font-normal`}
           >
             {seg.text}
           </button>

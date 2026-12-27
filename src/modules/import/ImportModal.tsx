@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { AlertCircle, CheckCircle2, FileJson, Upload, X } from 'lucide-react';
 import type { TextRecord } from '../../types/domain';
 import type { ImportedContentPayload, ValidationErrorItem } from '../../types/import';
+import { EditorialButton } from '../../shared/components/ui/EditorialButton';
+import { useAppData } from '../../shared/context/AppDataContext';
 import { parseAndValidateContentJson } from '../../utils/json-validator';
 import { normalizeTextKey } from '../../utils/normalize';
-import { useAppData } from '../../shared/context/AppDataContext';
 
 interface ImportModalProps {
   open: boolean;
@@ -146,7 +147,7 @@ export function ImportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#24251F]/30 p-4"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
@@ -156,17 +157,17 @@ export function ImportModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="import-modal-title"
-        className="editorial-dialog-shadow flex max-h-[90vh] w-full max-w-2xl flex-col rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)]"
+        className="editorial-dialog-shadow flex max-h-[90vh] w-full max-w-2xl flex-col rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-surface)]"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--hairline)] px-6 py-5">
           <div>
             <h2
               id="import-modal-title"
-              className="font-serif-editorial text-[1.25rem] font-semibold text-[var(--ink)]"
+              className="font-serif-editorial text-[1.4rem] font-medium leading-tight text-[var(--ink)]"
             >
-              {replaceTarget ? `Reemplazar "${replaceTarget.titulo}"` : 'Importar texto en JSON'}
+              {replaceTarget ? `Reemplazar «${replaceTarget.titulo}»` : 'Importar texto en JSON'}
             </h2>
-            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
               {replaceTarget
                 ? 'Las oraciones y el vocabulario anteriores se sustituirán. Tus palabras difíciles se conservarán intactas.'
                 : 'Selecciona un archivo JSON con título, oraciones y vocabulario para añadirlo a tu biblioteca local.'}
@@ -178,13 +179,13 @@ export function ImportModal({
             disabled={submitting}
             onClick={onClose}
             aria-label="Cerrar ventana de importación"
-            className="rounded-[4px] p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
+            className="rounded-[6px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="overflow-y-auto px-6 py-5 space-y-5">
+        <div className="space-y-5 overflow-y-auto px-6 py-5">
           <div>
             <input
               ref={fileInputRef}
@@ -195,18 +196,17 @@ export function ImportModal({
               id="json-file-input"
             />
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
+              <EditorialButton
+                variant="subtle"
                 disabled={submitting}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 rounded-[6px] border border-[var(--accent)] bg-[var(--accent-soft)] px-4 py-2 text-sm font-medium text-[var(--accent)] hover:bg-[#dbece1]"
               >
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 <span>Seleccionar archivo JSON</span>
-              </button>
+              </EditorialButton>
               {fileName ? (
-                <span className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-muted)]">
-                  <FileJson className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 text-sm text-[var(--ink-secondary)]">
+                  <FileJson className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
                   <span>{fileName}</span>
                 </span>
               ) : null}
@@ -216,7 +216,7 @@ export function ImportModal({
           <div>
             <label
               htmlFor="json-textarea-input"
-              className="block text-sm font-medium text-[var(--ink)]"
+              className="block text-xs font-medium text-[var(--ink-muted)]"
             >
               Contenido JSON (también puedes pegarlo directamente)
             </label>
@@ -227,20 +227,20 @@ export function ImportModal({
               onChange={(e) => validateTextContent(e.target.value)}
               placeholder='{"titulo": "...", "oraciones": [...], "verbos": [...]}'
               spellCheck={false}
-              className="mt-1.5 w-full rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-paper)] p-3 font-mono text-xs leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-muted)]/70"
+              className="mt-2 w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-paper)] p-3.5 font-mono text-xs leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
             />
           </div>
 
           {errors.length > 0 ? (
             <div
               role="alert"
-              className="rounded-[6px] border border-[var(--alert)] bg-[var(--alert-soft)] p-4 text-sm text-[var(--alert)]"
+              className="rounded-[6px] border border-[var(--attention)]/35 bg-[var(--attention-soft)] p-4 text-sm text-[var(--attention-ink)]"
             >
-              <div className="flex items-center gap-2 font-semibold">
+              <div className="flex items-center gap-2 font-medium">
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Se encontraron errores de validación</span>
               </div>
-              <ul className="mt-2 list-disc space-y-1 pl-5">
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
                 {errors.map((err, idx) => (
                   <li key={`${err.campo}-${idx}`}>
                     <strong className="font-semibold">{err.campo}:</strong> {err.motivo}
@@ -253,7 +253,7 @@ export function ImportModal({
           {warnings.length > 0 ? (
             <div
               role="status"
-              className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5 text-sm text-[var(--ink)]"
+              className="rounded-[6px] bg-[var(--bg-subtle)] p-3.5 text-xs text-[var(--ink-secondary)]"
             >
               {warnings.map((w, i) => (
                 <p key={i}>{w}</p>
@@ -264,28 +264,32 @@ export function ImportModal({
           {parsedPayload && errors.length === 0 ? (
             <div
               role="status"
-              className="rounded-[6px] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-4 text-sm text-[var(--ink)]"
+              className="rounded-[6px] border border-[var(--olive-border)] bg-[var(--olive-soft)] p-4 text-sm text-[var(--ink)]"
             >
-              <div className="flex items-center gap-2 font-medium text-[var(--accent)]">
+              <div className="flex items-center gap-2 font-medium text-[var(--olive)]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Estructura válida lista para importar</span>
               </div>
-              <dl className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+              <dl className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <div>
-                  <dt className="text-xs text-[var(--ink-muted)]">Título</dt>
+                  <dt className="text-xs text-[var(--ink-secondary)]">Título</dt>
                   <dd className="font-medium text-[var(--ink)]">{parsedPayload.titulo}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-[var(--ink-muted)]">Oraciones</dt>
-                  <dd className="font-medium text-[var(--ink)]">{parsedPayload.oraciones.length}</dd>
+                  <dt className="text-xs text-[var(--ink-secondary)]">Oraciones</dt>
+                  <dd className="font-medium tabular-nums text-[var(--ink)]">
+                    {parsedPayload.oraciones.length}
+                  </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-[var(--ink-muted)]">Vocabulario</dt>
-                  <dd className="font-medium text-[var(--ink)]">{parsedPayload.verbos.length}</dd>
+                  <dt className="text-xs text-[var(--ink-secondary)]">Vocabulario</dt>
+                  <dd className="font-medium tabular-nums text-[var(--ink)]">
+                    {parsedPayload.verbos.length}
+                  </dd>
                 </div>
               </dl>
               {parsedPayload.youtubeUrl ? (
-                <p className="mt-2 text-xs text-[var(--accent)]">
+                <p className="mt-2.5 text-xs text-[var(--olive)]">
                   Incluye video de YouTube vinculado
                   {parsedPayload.oraciones.some((o) => typeof o.inicio === 'number')
                     ? ' y marcas de tiempo en oraciones.'
@@ -298,67 +302,58 @@ export function ImportModal({
           {duplicateText && parsedPayload ? (
             <div
               role="alert"
-              className="rounded-[6px] border border-[var(--alert)] bg-[var(--bg-surface)] p-4"
+              className="rounded-[6px] border border-[var(--attention)]/40 bg-[var(--bg-paper)] p-4"
             >
               <p className="font-medium text-[var(--ink)]">
-                Ya existe un texto con el título "{duplicateText.titulo}"
+                Ya existe un texto con el título «{duplicateText.titulo}»
               </p>
-              <p className="mt-1 text-sm text-[var(--ink-muted)]">
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
                 Elige si deseas reemplazar el texto existente (conservando todas tus palabras
                 difíciles) o añadirlo como un texto adicional.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
+                <EditorialButton
+                  variant="primary"
                   disabled={submitting}
                   onClick={() => void executeReplace(duplicateText.id, parsedPayload)}
-                  className="rounded-[6px] bg-[var(--accent)] px-3.5 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
                 >
                   Reemplazar existente
-                </button>
-                <button
-                  type="button"
+                </EditorialButton>
+                <EditorialButton
+                  variant="secondary"
                   disabled={submitting}
                   onClick={() => void executeAdd(parsedPayload)}
-                  className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
                 >
                   Añadir como nuevo
-                </button>
-                <button
-                  type="button"
+                </EditorialButton>
+                <EditorialButton
+                  variant="ghost"
                   disabled={submitting}
                   onClick={() => setDuplicateText(null)}
-                  className="rounded-[6px] px-3 py-2 text-sm font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]"
                 >
                   Cancelar
-                </button>
+                </EditorialButton>
               </div>
             </div>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--border)] px-6 py-4">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={onClose}
-            className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
-          >
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--hairline)] px-6 py-4">
+          <EditorialButton variant="secondary" disabled={submitting} onClick={onClose}>
             Cancelar
-          </button>
+          </EditorialButton>
           {!duplicateText ? (
-            <button
-              type="button"
+            <EditorialButton
+              variant="primary"
               disabled={submitting || rawJson.trim().length === 0}
               onClick={handleConfirmImport}
-              className="rounded-[6px] bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
             >
               {submitting
                 ? 'Importando...'
                 : replaceTarget
                   ? 'Confirmar reemplazo'
                   : 'Importar texto'}
-            </button>
+            </EditorialButton>
           ) : null}
         </div>
       </div>
