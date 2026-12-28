@@ -160,4 +160,62 @@ describe('Automatic .srt import, CEFR extraction, Add-to-Vocabulary & local Gemi
     expect(getStoredGeminiApiKey()).toBe('');
     saveStoredGeminiApiKey('');
   });
+
+  it('extracts CEFR vocabulary in 1 click from Vocabulario for an existing text imported with empty verbos', async () => {
+    render(
+      <AppDataProvider>
+        <App />
+      </AppDataProvider>
+    );
+
+    const importBtn = await screen.findByRole('button', { name: /Importar JSON/i }, { timeout: 4000 });
+    fireEvent.click(importBtn);
+
+    const dialog = screen.getByRole('dialog');
+    const jsonWithoutVerbs = JSON.stringify({
+      titulo: 'Empty Verbs Interview',
+      oraciones: [
+        {
+          en: 'Actually, I never expected to come across such a hilarious moment.',
+          es: 'En realidad, nunca esperé toparme con un momento tan divertido.',
+          parrafo: 1,
+        },
+        {
+          en: 'At the end of the day, we had to figure out how to move on.',
+          es: 'Al final del día, tuvimos que descubrir cómo seguir adelante.',
+          parrafo: 1,
+        },
+      ],
+      verbos: [],
+    });
+
+    fireEvent.change(within(dialog).getByLabelText(/Contenido JSON/i), {
+      target: { value: jsonWithoutVerbs },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Importar texto/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // ReadingView shows the 1-click button because activeVerbs is 0
+    expect(
+      await screen.findByRole('button', { name: /Extraer vocabulario A2–C1/i })
+    ).toBeInTheDocument();
+
+    // Navigate to Vocabulario — sees existing text without vocabulary & offers 1-click extraction
+    const mainNav = screen.getByRole('navigation', { name: 'Navegación principal' });
+    fireEvent.click(within(mainNav).getByRole('button', { name: /^Vocabulario$/i }));
+
+    const extractBtn = await screen.findByRole('button', {
+      name: /Extraer vocabulario automáticamente/i,
+    });
+    fireEvent.click(extractBtn);
+
+    // Extracted curated expressions immediately populate Vocabulario
+    expect(await screen.findByText('come across')).toBeInTheDocument();
+    expect(screen.getByText('at the end of the day')).toBeInTheDocument();
+    expect(screen.getByText('figure out')).toBeInTheDocument();
+    expect(screen.getByText('move on')).toBeInTheDocument();
+  });
 });

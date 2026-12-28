@@ -430,6 +430,76 @@ export async function addVerbToText(
   );
 }
 
+export async function addVerbsToTextBatch(
+  textoId: string,
+  items: {
+    verbo: string;
+    es: string;
+    nivel: CEFRLevel;
+    tipo: VocabType;
+    ipa?: string;
+    explicacion?: string;
+    ejemplos?: string[];
+  }[]
+): Promise<{ added: VerbRecord[]; skipped: number }> {
+  if (items.length === 0) return { added: [], skipped: 0 };
+
+  return runTransaction(
+    [STORES.VERBS],
+    'readwrite',
+    async (tx) => {
+      const store = tx.objectStore(STORES.VERBS);
+      const existingList = await promisifyRequest<VerbRecord[]>(
+        store.index('by_textoId').getAll(textoId),
+        'No se pudo comprobar el vocabulario existente del texto'
+      );
+      const seenNorms = new Set(existingList.map((v) => v.verboNormalizado));
+      const added: VerbRecord[] = [];
+      let skipped = 0;
+
+      for (const item of items) {
+        const cleanVerb = normalizeWhitespace(item.verbo);
+        const norm = normalizeTextKey(cleanVerb);
+        if (!cleanVerb || !norm || seenNorms.has(norm)) {
+          skipped += 1;
+          continue;
+        }
+        seenNorms.add(norm);
+
+        const record: VerbRecord = {
+          id: createId('vrb'),
+          textoId,
+          verbo: cleanVerb,
+          verboNormalizado: norm,
+          es: normalizeWhitespace(item.es),
+          nivel: item.nivel,
+          tipo: item.tipo,
+        };
+        if (item.ipa && normalizeWhitespace(item.ipa).length > 0) {
+          record.ipa = normalizeWhitespace(item.ipa);
+        }
+        if (item.explicacion && normalizeWhitespace(item.explicacion).length > 0) {
+          record.explicacion = normalizeWhitespace(item.explicacion);
+        }
+        if (item.ejemplos && item.ejemplos.length > 0) {
+          const cleanEjemplos = item.ejemplos
+            .map((e) => normalizeWhitespace(e))
+            .filter((e) => e.length > 0);
+          if (cleanEjemplos.length > 0) {
+            record.ejemplos = cleanEjemplos;
+          }
+        }
+
+        await promisifyRequest(store.add(record), 'No se pudo guardar el vocabulario extraído');
+        added.push(record);
+      }
+
+      return { added, skipped };
+    },
+    'No se pudo guardar el vocabulario extraído del texto'
+  );
+}
+
 export async function clearTextSentenceInicios(textoId: string): Promise<SentenceRecord[]> {
   return runTransaction(
     [STORES.SENTENCES],

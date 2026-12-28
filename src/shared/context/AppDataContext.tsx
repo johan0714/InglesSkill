@@ -10,6 +10,7 @@ import {
 import {
   addText,
   addVerbToText,
+  addVerbsToTextBatch,
   clearAllData,
   clearTextSentenceInicios,
   deleteDifficultWord,
@@ -26,6 +27,11 @@ import {
   updateTextYouTubeUrl,
   type SaveDifficultWordInput,
 } from '../../database/repositories';
+import { extractCuratedVocabularyFromSentences } from '../../services/curated-cefr-lexicon';
+import {
+  enrichSubtitlesWithGemini,
+  getStoredGeminiApiKey,
+} from '../../services/gemini-enrichment';
 import {
   DEFAULT_SETTINGS,
   type DifficultWordRecord,
@@ -80,6 +86,10 @@ interface AppDataContextValue {
       ejemplos?: string[];
     }
   ) => Promise<{ record: VerbRecord; created: boolean }>;
+  extractVocabularyForTexts: (
+    targetTextId?: string,
+    options?: { silent?: boolean }
+  ) => Promise<{ addedCount: number; usedGemini: boolean }>;
   clearTextSyncMarks: (textoId: string) => Promise<void>;
   markAsDifficult: (
     input: SaveDifficultWordInput
@@ -282,6 +292,80 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [showNotice]
   );
 
+  const extractVocabularyForTexts = useCallback(
+    async (
+      targetTextId?: string,
+      options?: { silent?: boolean }
+    ): Promise<{ addedCount: number; usedGemini: boolean }> => {
+      const targetTexts =
+        targetTextId && targetTextId !== 'all'
+          ? texts.filter((t) => t.id === targetTextId)
+          : texts;
+
+      if (targetTexts.length === 0) {
+        return { addedCount: 0, usedGemini: false };
+      }
+
+      const geminiKey = getStoredGeminiApiKey();
+      const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+      const newlyAddedAll: VerbRecord[] = [];
+      let usedGeminiAny = false;
+
+      for (const text of targetTexts) {
+        const textSentences = sentences.filter((s) => s.textoId === text.id);
+        if (textSentences.length === 0) continue;
+
+        let candidates = extractCuratedVocabularyFromSentences(textSentences);
+
+        if (geminiKey && online) {
+          try {
+            const grouped = textSentences.map((s) => ({
+              en: s.en,
+              parrafo: s.parrafo,
+              inicio: s.inicio ?? 0,
+              fin: s.fin ?? (s.inicio ?? 0) + 2,
+            }));
+            const gemRes = await enrichSubtitlesWithGemini(grouped, geminiKey, {
+              translate: false,
+            });
+            if (gemRes.verbs.length > 0) {
+              candidates = gemRes.verbs;
+              usedGeminiAny = true;
+            }
+          } catch {
+            // Fall back cleanly to curated A2–C1 lexicon
+          }
+        }
+
+        if (candidates.length === 0) continue;
+        const batchRes = await addVerbsToTextBatch(text.id, candidates);
+        if (batchRes.added.length > 0) {
+          newlyAddedAll.push(...batchRes.added);
+        }
+      }
+
+      if (newlyAddedAll.length > 0) {
+        setVerbs((prev) => [...prev, ...newlyAddedAll]);
+      }
+
+      if (!options?.silent) {
+        if (newlyAddedAll.length > 0) {
+          const suffix = usedGeminiAny ? ' (enriquecido con Gemini)' : ' (glosario A2–C1)';
+          showNotice(
+            `Se extrajeron ${newlyAddedAll.length} expresiones de vocabulario${suffix}.`
+          );
+        } else {
+          showNotice(
+            'No se encontraron nuevas expresiones sin añadir. Puedes tocar cualquier palabra en Lectura y pulsar «Añadir a Vocabulario».'
+          );
+        }
+      }
+
+      return { addedCount: newlyAddedAll.length, usedGemini: usedGeminiAny };
+    },
+    [texts, sentences, showNotice]
+  );
+
   const clearTextSyncMarks = useCallback(
     async (textoId: string) => {
       const updated = await clearTextSentenceInicios(textoId);
@@ -406,6 +490,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setSentenceInicio,
       applySentenceTimings,
       addToTextVocabulary,
+      extractVocabularyForTexts,
       clearTextSyncMarks,
       markAsDifficult,
       unmarkDifficult,
@@ -437,6 +522,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setSentenceInicio,
       applySentenceTimings,
       addToTextVocabulary,
+      extractVocabularyForTexts,
       clearTextSyncMarks,
       markAsDifficult,
       unmarkDifficult,

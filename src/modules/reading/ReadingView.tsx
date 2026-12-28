@@ -5,9 +5,11 @@ import {
   Eye,
   EyeOff,
   FilePlus2,
+  Loader2,
   Pause,
   Play,
   RefreshCw,
+  Sparkles,
   Square,
   Trash2,
   Volume2,
@@ -64,6 +66,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
     setTextYouTubeUrl,
     setSentenceInicio,
     applySentenceTimings,
+    extractVocabularyForTexts,
     clearTextSyncMarks,
     findDifficultMatch,
     showNotice,
@@ -76,6 +79,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmRemoveYtOpen, setConfirmRemoveYtOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [extractingVocab, setExtractingVocab] = useState(false);
 
   // YouTube study video link editor, side-by-side layout & live karaoke state
   const [editingYtLink, setEditingYtLink] = useState(false);
@@ -318,7 +322,14 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         await applySentenceTimings(result.updates);
         setKaraokeOffsetSec(0);
         lastMarkedIndexRef.current = -1;
-        const msg = `Sincronizadas ${result.matchedCount} de ${result.totalSentences} oraciones con tiempos exactos.`;
+        const vocabRes = activeText
+          ? await extractVocabularyForTexts(activeText.id, { silent: true })
+          : { addedCount: 0, usedGemini: false };
+        const vocabSuffix =
+          vocabRes.addedCount > 0
+            ? ` y se añadieron ${vocabRes.addedCount} expresiones a Vocabulario.`
+            : ' con tiempos exactos.';
+        const msg = `Sincronizadas ${result.matchedCount} de ${result.totalSentences} oraciones${vocabSuffix}`;
         showNotice(msg);
         return { ok: true, message: msg };
       } catch (err) {
@@ -328,8 +339,23 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         return { ok: false, message: msg };
       }
     },
-    [activeSentences, activeText?.titulo, applySentenceTimings, showNotice]
+    [activeSentences, activeText, applySentenceTimings, extractVocabularyForTexts, showNotice]
   );
+
+  const handleExtractActiveTextVocabulary = async () => {
+    if (!activeText) return;
+    setExtractingVocab(true);
+    try {
+      await extractVocabularyForTexts(activeText.id);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'No se pudo extraer el vocabulario del texto.',
+        'error'
+      );
+    } finally {
+      setExtractingVocab(false);
+    }
+  };
 
   const handleClearSentenceTime = async (sentenceId: string) => {
     try {
@@ -410,11 +436,11 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
       <EmptyState
         icon={<BookOpen className="h-5 w-5" strokeWidth={1.65} aria-hidden="true" />}
         title="Todavía no has importado ningún texto"
-        description="Importa un archivo JSON con oraciones en inglés, su traducción al español y el vocabulario clave para empezar a leer y estudiar en contexto."
+        description="Importa un archivo JSON o un archivo de subtítulos (.srt / Glasp) con oraciones en inglés, traducción al español y vocabulario clave para empezar a leer y estudiar en contexto."
         action={
           <EditorialButton variant="primary" onClick={() => onOpenImport(null)}>
             <FilePlus2 className="h-4 w-4" aria-hidden="true" />
-            <span>Importar JSON</span>
+            <span>Importar JSON / .srt</span>
           </EditorialButton>
         }
       />
@@ -488,7 +514,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
           <div className="flex flex-wrap items-center gap-1.5">
             <EditorialButton variant="primary" size="sm" onClick={() => onOpenImport(null)}>
               <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Importar JSON</span>
+              <span>Importar JSON / .srt</span>
             </EditorialButton>
 
             <EditorialButton
@@ -652,6 +678,26 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                   ? '1 expresión anotada'
                   : `${activeVerbs.length} expresiones anotadas`}
               </span>
+              {activeVerbs.length === 0 ? (
+                <EditorialButton
+                  variant="subtle"
+                  size="sm"
+                  disabled={extractingVocab}
+                  onClick={() => void handleExtractActiveTextVocabulary()}
+                >
+                  {extractingVocab ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <span>Extrayendo...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Extraer vocabulario A2–C1</span>
+                    </>
+                  )}
+                </EditorialButton>
+              ) : null}
               <span className="inline-flex items-center gap-1.5">
                 <span
                   aria-hidden="true"

@@ -6,7 +6,9 @@ import {
   BookmarkCheck,
   FilePlus2,
   Library,
+  Loader2,
   Search,
+  Sparkles,
   Volume2,
 } from 'lucide-react';
 import {
@@ -47,6 +49,7 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
     findDifficultMatch,
     markAsDifficult,
     unmarkDifficult,
+    extractVocabularyForTexts,
     showNotice,
   } = useAppData();
 
@@ -56,6 +59,7 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
   const [selectedType, setSelectedType] = useState<VocabType | 'all'>('all');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [extracting, setExtracting] = useState(false);
 
   const [panelTarget, setPanelTarget] = useState<ContextPanelTarget | null>(null);
   const [triggerEl, setTriggerEl] = useState<HTMLElement | null>(null);
@@ -151,6 +155,20 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
     }
   };
 
+  const handleExtractVocabulary = async (targetId?: string) => {
+    setExtracting(true);
+    try {
+      await extractVocabularyForTexts(targetId);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'No se pudo extraer el vocabulario.',
+        'error'
+      );
+    } finally {
+      setExtracting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div
@@ -164,15 +182,52 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
   }
 
   if (verbs.length === 0) {
+    if (texts.length > 0) {
+      return (
+        <EmptyState
+          icon={<Library className="h-5 w-5" strokeWidth={1.65} aria-hidden="true" />}
+          title="Tus textos aún no tienen vocabulario extraído"
+          description={`Tienes ${
+            texts.length === 1 ? '1 texto cargado' : `${texts.length} textos cargados`
+          } sin expresiones anotadas. Extrae automáticamente el vocabulario por niveles A2–C1 ahora mismo o importa otro archivo JSON / .srt.`}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <EditorialButton
+                variant="primary"
+                disabled={extracting}
+                onClick={() => void handleExtractVocabulary()}
+              >
+                {extracting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Extrayendo vocabulario...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    <span>Extraer vocabulario automáticamente</span>
+                  </>
+                )}
+              </EditorialButton>
+              <EditorialButton variant="secondary" disabled={extracting} onClick={onOpenImport}>
+                <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+                <span>Importar JSON / .srt</span>
+              </EditorialButton>
+            </div>
+          }
+        />
+      );
+    }
+
     return (
       <EmptyState
         icon={<Library className="h-5 w-5" strokeWidth={1.65} aria-hidden="true" />}
         title="Tu vocabulario está vacío"
-        description="Importa un archivo JSON con textos y vocabulario para consultarlo, filtrarlo por nivel y escucharlo desde aquí."
+        description="Importa un archivo JSON o un archivo de subtítulos (.srt / Glasp) para consultarlo, filtrarlo por nivel y escucharlo desde aquí."
         action={
           <EditorialButton variant="primary" onClick={onOpenImport}>
             <FilePlus2 className="h-4 w-4" aria-hidden="true" />
-            <span>Importar JSON</span>
+            <span>Importar JSON / .srt</span>
           </EditorialButton>
         }
       />
@@ -185,24 +240,47 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
         title="Vocabulario"
         description={`${filteredVerbs.length} de ${verbs.length} elementos disponibles en todos tus textos.`}
         actions={
-          <EditorialButton
-            variant="secondary"
-            size="sm"
-            onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
-            aria-label={sortDir === 'asc' ? 'Ordenar de Z a A' : 'Ordenar de A a Z'}
-          >
-            {sortDir === 'asc' ? (
-              <>
-                <ArrowDownAZ className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
-                <span>Orden A–Z</span>
-              </>
-            ) : (
-              <>
-                <ArrowUpZA className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
-                <span>Orden Z–A</span>
-              </>
-            )}
-          </EditorialButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <EditorialButton
+              variant="subtle"
+              size="sm"
+              disabled={extracting}
+              onClick={() =>
+                void handleExtractVocabulary(selectedTextId !== 'all' ? selectedTextId : undefined)
+              }
+            >
+              {extracting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Extrayendo...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Extraer vocabulario</span>
+                </>
+              )}
+            </EditorialButton>
+
+            <EditorialButton
+              variant="secondary"
+              size="sm"
+              onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+              aria-label={sortDir === 'asc' ? 'Ordenar de Z a A' : 'Ordenar de A a Z'}
+            >
+              {sortDir === 'asc' ? (
+                <>
+                  <ArrowDownAZ className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
+                  <span>Orden A–Z</span>
+                </>
+              ) : (
+                <>
+                  <ArrowUpZA className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
+                  <span>Orden Z–A</span>
+                </>
+              )}
+            </EditorialButton>
+          </div>
         }
       />
 
@@ -287,9 +365,27 @@ export function VocabularyView({ onOpenImport, speech, renderYouGlish }: Vocabul
       {filteredVerbs.length === 0 ? (
         <div
           role="status"
-          className="border-t border-[var(--hairline)] py-14 text-center text-sm text-[var(--ink-secondary)]"
+          className="space-y-3 border-t border-[var(--hairline)] py-14 text-center text-sm text-[var(--ink-secondary)]"
         >
-          No hay coincidencias con los filtros seleccionados.
+          <p>No hay coincidencias con los filtros seleccionados.</p>
+          {selectedTextId !== 'all' &&
+          !search.trim() &&
+          selectedLevel === 'all' &&
+          selectedType === 'all' ? (
+            <div>
+              <EditorialButton
+                variant="primary"
+                size="sm"
+                disabled={extracting}
+                onClick={() => void handleExtractVocabulary(selectedTextId)}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {extracting ? 'Extrayendo vocabulario...' : 'Extraer vocabulario de este texto'}
+                </span>
+              </EditorialButton>
+            </div>
+          ) : null}
         </div>
       ) : (
         <>
