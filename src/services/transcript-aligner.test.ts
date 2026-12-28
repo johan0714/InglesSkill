@@ -105,6 +105,27 @@ It took me months to get over my homesickness.
     expect(res.updates[4]!.inicio).toBe(37);
   });
 
+  it('reconoce exportación real de Glasp con encabezado de título, bloques [00:00] multilínea y tiempos inline', () => {
+    const glaspRealTxt = `(2967) Leonardo DiCaprio Got A Shocking Look At Lassie | Letterman - YouTube
+
+[00:00] [Applause] hey dude i'm all right how are you
+have you filed your income tax returns yet no i don't do my taxes my mom does them for me [00:18] is your mom reliable my mom's very reliable
+`;
+    const sentences = [
+      { id: 's1', en: "Hey, dude. I'm all right. How are you?" },
+      { id: 's2', en: 'Have you filed your income tax returns yet?' },
+      { id: 's3', en: "No, I don't do my taxes. My mom does them for me." },
+      { id: 's4', en: 'Is your mom reliable?' },
+      { id: 's5', en: "My mom's very reliable." },
+    ];
+
+    const res = alignTranscriptToSentences(sentences, glaspRealTxt);
+    expect(res.cueCount).toBe(2);
+    expect(res.matchedCount).toBe(5);
+    expect(res.updates[0]!.inicio).toBe(0);
+    expect(res.updates[3]!.inicio).toBe(18);
+  });
+
   it('devuelve 0 coincidencias limpiamente ante texto sin tiempos o que no corresponde', () => {
     const noTimes = alignTranscriptToSentences(
       [{ id: 's1', en: 'Hello world.' }],

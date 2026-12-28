@@ -108,7 +108,12 @@ function parseSrtOrVttTime(token: string): number | null {
  * into ordered timed cues without making any network calls.
  */
 export function parseTimedTranscript(rawInput: string): TimedTranscriptCue[] {
-  const normalized = rawInput.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+  const normalized = rawInput
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    // Split inline bracketed timestamps like "text [00:15] more text" onto their own cue lines
+    .replace(/([^\n])\s+([\[(]\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?[\])])(?=\s|$)/g, '$1\n$2')
+    .trim();
   if (!normalized) return [];
 
   const lines = normalized.split('\n');

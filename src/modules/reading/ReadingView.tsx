@@ -307,8 +307,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
       if (result.matchedCount === 0) {
         return {
           ok: false,
-          message:
-            'Se detectaron tiempos, pero ninguna línea coincidió con las oraciones de este texto.',
+          message: `Se detectaron ${result.cueCount} marca(s) de tiempo, pero ninguna coincidió con las oraciones del texto seleccionado («${activeText?.titulo ?? 'actual'}»). Comprueba que tengas abierto el texto que corresponde a ese video.`,
         };
       }
       try {
@@ -325,7 +324,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         return { ok: false, message: msg };
       }
     },
-    [activeSentences, applySentenceTimings, showNotice]
+    [activeSentences, activeText?.titulo, applySentenceTimings, showNotice]
   );
 
   const handleClearSentenceTime = async (sentenceId: string) => {
