@@ -116,6 +116,18 @@ npm test
 
 ---
 
+### Servidor MCP local (organizar vocabulario por niveles CEFR y subtítulos)
+
+El repositorio incluye un servidor **MCP (`stdio`)** en `mcp-server/` que permite a **Antigravity** o **Claude Desktop** procesar archivos `.srt`/`.txt` de Glasp, sincronizar tiempos exactos y organizar el vocabulario por niveles `A1`–`C2` verificando coincidencias literales con el motor de la app:
+
+```bash
+npm run build:mcp
+```
+
+Consulta [mcp-server/README.md](./mcp-server/README.md) y [mcp-server/mcp_config.example.json](./mcp-server/mcp_config.example.json) para conectarlo en tu configuración MCP.
+
+---
+
 ## 6. Formato JSON para importar textos
 
 Cada archivo JSON de contenido debe cumplir la siguiente estructura:

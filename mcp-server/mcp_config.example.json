@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "cuaderno-de-ingles": {
+      "command": "node",
+      "args": [
+        "C:/Users/Yesly/Desktop/Pedro Ramon Albarracin/InglesSkill/mcp-server/dist/index.mjs"
+      ]
+    }
+  }
+}
