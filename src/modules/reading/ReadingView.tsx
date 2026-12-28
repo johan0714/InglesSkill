@@ -305,9 +305,13 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
         };
       }
       if (result.matchedCount === 0) {
+        const sampleHint =
+          result.streamSample && result.sentenceSample
+            ? ` Archivo: «${result.streamSample}...» vs texto abierto: «${result.sentenceSample}...».`
+            : '';
         return {
           ok: false,
-          message: `Se detectaron ${result.cueCount} marca(s) de tiempo, pero ninguna coincidió con las oraciones del texto seleccionado («${activeText?.titulo ?? 'actual'}»). Comprueba que tengas abierto el texto que corresponde a ese video.`,
+          message: `Se detectaron ${result.cueCount} marca(s) de tiempo, pero ninguna coincidió con «${activeText?.titulo ?? 'actual'}».${sampleHint}`,
         };
       }
       try {

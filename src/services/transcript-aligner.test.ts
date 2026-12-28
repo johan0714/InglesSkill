@@ -126,6 +126,35 @@ have you filed your income tax returns yet no i don't do my taxes my mom does th
     expect(res.updates[3]!.inicio).toBe(18);
   });
 
+  it('alinea oraciones con prefijos de hablante y fragmentos que empiezan a mitad de un video largo', () => {
+    // 700 palabras de introducción antes de llegar al fragmento de Lassie
+    const introFiller = Array.from({ length: 70 }, (_, i) =>
+      `[${Math.floor(i / 6)}:${String((i % 6) * 10).padStart(2, '0')}] introductory filler sentence number ${i} about something else entirely here`
+    ).join('\n');
+
+    const transcript = `${introFiller}
+[12:00] well anyway the funny thing about lassie was that lassie was actually a female dog
+[12:06] [Applause]
+[12:14] they had to tape over lassie's special fur`;
+
+    const sentences = [
+      {
+        id: 's1',
+        en: 'Leonardo DiCaprio: Well, anyway, the funny thing about Lassie was that Lassie was actually a female dog.',
+      },
+      {
+        id: 's2',
+        en: "Leonardo: They had to tape over Lassie's special fur.",
+      },
+    ];
+
+    const res = alignTranscriptToSentences(sentences, transcript);
+    expect(res.matchedCount).toBe(2);
+    expect(res.updates[0]!.inicio).toBe(720);
+    expect(res.updates[0]!.fin).toBeLessThanOrEqual(726);
+    expect(res.updates[1]!.inicio).toBe(734);
+  });
+
   it('devuelve 0 coincidencias limpiamente ante texto sin tiempos o que no corresponde', () => {
     const noTimes = alignTranscriptToSentences(
       [{ id: 's1', en: 'Hello world.' }],

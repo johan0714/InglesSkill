@@ -19,6 +19,8 @@ export interface TranscriptAlignmentResult {
   matchedCount: number;
   totalSentences: number;
   updates: SentenceTimingUpdate[];
+  streamSample?: string;
+  sentenceSample?: string;
 }
 
 interface TimedWord {
@@ -67,10 +69,21 @@ const CONTRACTION_EXPANSIONS: Record<string, string[]> = {
   "couldn't": ['could', 'not'],
   "shouldn't": ['should', 'not'],
   "ain't": ['is', 'not'],
+  alright: ['all', 'right'],
+  gonna: ['going', 'to'],
+  wanna: ['want', 'to'],
+  gotta: ['got', 'to'],
 };
 
 function roundSec(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+function stripSpeakerPrefix(raw: string): string {
+  // Strips interview/script labels like "David Letterman: ", "Leo: ", "Speaker 1: ", "- "
+  return raw
+    .replace(/^\s*[-–—]\s+/, '')
+    .replace(/^\s*[A-Z][\p{L}\p{N}.'\- ]{0,30}:\s+/u, '');
 }
 
 function cleanCaptionNoise(raw: string): string {
@@ -83,8 +96,9 @@ function cleanCaptionNoise(raw: string): string {
     .trim();
 }
 
-function expandNormalizedWords(text: string): string[] {
-  const tokens = tokenizeWords(cleanCaptionNoise(text));
+function expandNormalizedWords(text: string, stripSpeaker = false): string[] {
+  const prepared = stripSpeaker ? stripSpeakerPrefix(text) : text;
+  const tokens = tokenizeWords(cleanCaptionNoise(prepared));
   const out: string[] = [];
   for (const t of tokens) {
     const expanded = CONTRACTION_EXPANSIONS[t.norm];
@@ -103,7 +117,7 @@ function parseSrtOrVttTime(token: string): number | null {
 }
 
 /**
- * Parses pasted YouTube transcript ("Mostrar transcripción"), Glasp exports
+ * Parses pasted/uploaded YouTube transcript ("Mostrar transcripción"), Glasp exports
  * (`0:00 text`, `(00:00) text`, `[00:00] text`, `00:00 - text`), SRT, or WebVTT
  * into ordered timed cues without making any network calls.
  */
@@ -200,7 +214,7 @@ function buildTimedWordStream(cues: TimedTranscriptCue[]): TimedWord[] {
   for (let i = 0; i < cues.length; i += 1) {
     const cue = cues[i]!;
     const nextCue = cues[i + 1];
-    const expanded = expandNormalizedWords(cue.text);
+    const expanded = expandNormalizedWords(cue.text, false);
     // Keep non-speech cues like [Applause] / (Laughter) out of the word stream so
     // their start timestamp still terminates the previous spoken cue cleanly!
     if (expanded.length === 0) continue;
@@ -230,63 +244,82 @@ function buildTimedWordStream(cues: TimedTranscriptCue[]): TimedWord[] {
 /**
  * Aligns a pasted/uploaded YouTube, Glasp, SRT, or VTT transcript against the text's
  * existing sentences using monotonic word-sequence alignment.
- * Tight lookahead windows on short dialogue turns prevent false jumps on repeated phrases
- * (e.g., "Thank you", "That's right", "I don't know") in interviews with applause pauses.
+ * Handles speaker labels ("Letterman: ..."), mid-video excerpts, applause gaps, and
+ * auto-caption word mismatches without false lookahead jumps on short dialogue lines.
  */
 export function alignTranscriptToSentences(
   sentences: Pick<SentenceRecord, 'id' | 'en'>[],
   rawTranscript: string
 ): TranscriptAlignmentResult {
   const cues = parseTimedTranscript(rawTranscript);
+  const firstSentWords = sentences[0] ? expandNormalizedWords(sentences[0].en, true) : [];
+  const sentenceSample = firstSentWords.slice(0, 6).join(' ') || undefined;
+
   if (cues.length === 0 || sentences.length === 0) {
     return {
       cueCount: cues.length,
       matchedCount: 0,
       totalSentences: sentences.length,
       updates: [],
+      sentenceSample,
     };
   }
 
   const stream = buildTimedWordStream(cues);
+  const streamSample =
+    stream
+      .slice(0, 6)
+      .map((w) => w.norm)
+      .join(' ') || undefined;
+
   if (stream.length === 0) {
     return {
       cueCount: cues.length,
       matchedCount: 0,
       totalSentences: sentences.length,
       updates: [],
+      streamSample,
+      sentenceSample,
     };
   }
 
   const updates: SentenceTimingUpdate[] = [];
   let cursor = 0;
+  let consecutiveMisses = 0;
 
   for (let sIdx = 0; sIdx < sentences.length; sIdx += 1) {
     const sentence = sentences[sIdx]!;
-    const sentWords = expandNormalizedWords(sentence.en);
+    const sentWords = expandNormalizedWords(sentence.en, true);
     if (sentWords.length === 0) continue;
 
     const probeLen = Math.min(10, sentWords.length);
-    const windowSize =
-      sIdx === 0
-        ? 600
-        : probeLen <= 3
-          ? 28
-          : probeLen <= 6
-            ? 85
-            : 200;
-    const maxLookahead = Math.min(stream.length, cursor + windowSize);
+    const hasAnchored = updates.length > 0;
 
-    let bestScore = -1;
+    // Before first match (e.g., mid-video excerpt) or after several misses (e.g., long clip),
+    // search full remaining stream on distinctive sentences to re-lock cleanly.
+    const wideRelock = !hasAnchored || (consecutiveMisses >= 3 && probeLen >= 5);
+    const windowSize = wideRelock
+      ? stream.length - cursor
+      : probeLen <= 3
+        ? 30
+        : probeLen <= 6
+          ? 90
+          : 220;
+    const maxLookahead = Math.min(stream.length, cursor + windowSize);
+    const maxStartOffset = Math.min(probeLen - 1, probeLen >= 5 ? 3 : 1);
+
+    let bestScore = -Infinity;
     let bestStartPos = -1;
 
     for (let pos = cursor; pos < maxLookahead; pos += 1) {
       const streamWord = stream[pos]!.norm;
-      const startWordOffset =
-        streamWord === sentWords[0]
-          ? 0
-          : sentWords.length >= 2 && streamWord === sentWords[1]
-            ? 1
-            : -1;
+      let startWordOffset = -1;
+      for (let off = 0; off <= maxStartOffset; off += 1) {
+        if (streamWord === sentWords[off]) {
+          startWordOffset = off;
+          break;
+        }
+      }
       if (startWordOffset === -1) continue;
 
       let matched = 0;
@@ -311,21 +344,30 @@ export function alignTranscriptToSentences(
       const minThreshold =
         probeLen <= 2
           ? 0.99
-          : probeLen <= 4 && distance > 12
-            ? 0.75
-            : 0.55;
+          : wideRelock
+            ? 0.65
+            : probeLen <= 4 && distance > 12
+              ? 0.75
+              : 0.55;
       if (ratio < minThreshold) continue;
 
-      // Stronger proximity preference on short turns keeps dialogue locked to the next real line
-      const distanceWeight = probeLen <= 4 ? 0.012 : 0.0015;
-      const score = ratio - distance * distanceWeight;
+      // Bounded proximity penalty prefers the nearest upcoming match without disqualifying valid hits
+      const distancePenalty = wideRelock
+        ? Math.min(0.15, distance * 0.0001)
+        : Math.min(0.35, distance * (probeLen <= 4 ? 0.012 : 0.0015));
+      const score = ratio - distancePenalty;
       if (score > bestScore) {
         bestScore = score;
         bestStartPos = pos;
       }
     }
 
-    if (bestStartPos === -1) continue;
+    if (bestStartPos === -1) {
+      consecutiveMisses += 1;
+      continue;
+    }
+
+    consecutiveMisses = 0;
 
     // Trace full sentence to locate its exact end word in the timed stream
     let endPos = bestStartPos;
@@ -364,5 +406,7 @@ export function alignTranscriptToSentences(
     matchedCount: updates.length,
     totalSentences: sentences.length,
     updates,
+    streamSample,
+    sentenceSample,
   };
 }
