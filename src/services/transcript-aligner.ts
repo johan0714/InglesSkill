@@ -66,6 +66,7 @@ const CONTRACTION_EXPANSIONS: Record<string, string[]> = {
   "wouldn't": ['would', 'not'],
   "couldn't": ['could', 'not'],
   "shouldn't": ['should', 'not'],
+  "ain't": ['is', 'not'],
 };
 
 function roundSec(n: number): number {
@@ -102,21 +103,25 @@ function parseSrtOrVttTime(token: string): number | null {
 }
 
 /**
- * Parses pasted YouTube transcript ("Mostrar transcripción"), SRT, or WebVTT text
+ * Parses pasted YouTube transcript ("Mostrar transcripción"), Glasp exports
+ * (`0:00 text`, `(00:00) text`, `[00:00] text`, `00:00 - text`), SRT, or WebVTT
  * into ordered timed cues without making any network calls.
  */
 export function parseTimedTranscript(rawInput: string): TimedTranscriptCue[] {
-  const normalized = rawInput.replace(/\r\n?/g, '\n').trim();
+  const normalized = rawInput.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
   if (!normalized) return [];
 
   const lines = normalized.split('\n');
   const cues: TimedTranscriptCue[] = [];
 
-  // Regex for SRT / VTT cue range: "00:00:01,200 --> 00:00:04,500" or "00:01.200 --> 00:04.500"
+  // SRT / VTT cue range: "00:00:01,200 --> 00:00:04,500" or "00:01.200 --> 00:04.500"
   const rangeRegex =
     /^(\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)\s*-->\s*(\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)/;
-  // Regex for YouTube transcript timestamp line: "0:00" or "12:34" or "1:02:15" (standalone or inline with text)
-  const ytLineRegex = /^(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)(?:\s+(.*))?$/;
+
+  // YouTube / Glasp timestamp lines:
+  // "0:00", "0:00 text", "(00:00) text", "[0:00] text", "- 00:00 text", "0:00 - text"
+  const ytOrGlaspLineRegex =
+    /^(?:[-*•]\s*)?(?:[\[(])?(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)(?:[\])])?(?:\s*[-–—:]\s*|\s+)?(.*)$/;
 
   let activeCue: TimedTranscriptCue | null = null;
 
@@ -132,7 +137,6 @@ export function parseTimedTranscript(rawInput: string): TimedTranscriptCue[] {
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!.trim();
     if (!line) {
-      // Blank line closes SRT/VTT blocks; YouTube transcripts rarely have blank lines inside a cue
       if (activeCue && activeCue.end !== undefined) {
         flushCue();
       }
@@ -163,9 +167,9 @@ export function parseTimedTranscript(rawInput: string): TimedTranscriptCue[] {
       continue;
     }
 
-    const ytMatch = ytLineRegex.exec(line);
-    if (ytMatch) {
-      const start = parseTimestampToSeconds(ytMatch[1]!);
+    const ytMatch = ytOrGlaspLineRegex.exec(line);
+    if (ytMatch && ytMatch[1]) {
+      const start = parseTimestampToSeconds(ytMatch[1]);
       if (start !== null) {
         flushCue();
         activeCue = {
@@ -192,15 +196,17 @@ function buildTimedWordStream(cues: TimedTranscriptCue[]): TimedWord[] {
     const cue = cues[i]!;
     const nextCue = cues[i + 1];
     const expanded = expandNormalizedWords(cue.text);
+    // Keep non-speech cues like [Applause] / (Laughter) out of the word stream so
+    // their start timestamp still terminates the previous spoken cue cleanly!
     if (expanded.length === 0) continue;
 
     const cueStart = cue.start;
-    const defaultDuration = Math.max(0.8, expanded.length / 2.6);
+    const defaultDuration = Math.max(0.7, expanded.length / 2.6);
     const cueEnd =
       cue.end !== undefined && cue.end > cueStart + 0.1
         ? cue.end
         : nextCue && nextCue.start > cueStart + 0.1
-          ? Math.min(nextCue.start, cueStart + Math.max(defaultDuration * 1.8, 4))
+          ? Math.min(nextCue.start, cueStart + Math.max(defaultDuration * 1.45, 2.5))
           : cueStart + defaultDuration;
 
     const step = (cueEnd - cueStart) / expanded.length;
@@ -217,8 +223,10 @@ function buildTimedWordStream(cues: TimedTranscriptCue[]): TimedWord[] {
 }
 
 /**
- * Aligns a pasted YouTube transcript / SRT / VTT against the text's existing sentences
- * using monotonic word-sequence alignment, returning exact `inicio` and `fin` timestamps.
+ * Aligns a pasted/uploaded YouTube, Glasp, SRT, or VTT transcript against the text's
+ * existing sentences using monotonic word-sequence alignment.
+ * Tight lookahead windows on short dialogue turns prevent false jumps on repeated phrases
+ * (e.g., "Thank you", "That's right", "I don't know") in interviews with applause pauses.
  */
 export function alignTranscriptToSentences(
   sentences: Pick<SentenceRecord, 'id' | 'en'>[],
@@ -253,23 +261,33 @@ export function alignTranscriptToSentences(
     if (sentWords.length === 0) continue;
 
     const probeLen = Math.min(10, sentWords.length);
-    const maxLookahead = sIdx === 0 ? Math.min(stream.length, 600) : Math.min(stream.length, cursor + 240);
+    const windowSize =
+      sIdx === 0
+        ? 600
+        : probeLen <= 3
+          ? 28
+          : probeLen <= 6
+            ? 85
+            : 200;
+    const maxLookahead = Math.min(stream.length, cursor + windowSize);
 
     let bestScore = -1;
     let bestStartPos = -1;
 
     for (let pos = cursor; pos < maxLookahead; pos += 1) {
       const streamWord = stream[pos]!.norm;
-      // Candidate start must match sentence word 0 (or word 1 if a filler word was skipped)
       const startWordOffset =
-        streamWord === sentWords[0] ? 0 : sentWords.length >= 2 && streamWord === sentWords[1] ? 1 : -1;
+        streamWord === sentWords[0]
+          ? 0
+          : sentWords.length >= 2 && streamWord === sentWords[1]
+            ? 1
+            : -1;
       if (startWordOffset === -1) continue;
 
       let matched = 0;
       let sp = pos;
       for (let w = startWordOffset; w < probeLen && sp < stream.length; w += 1) {
         const target = sentWords[w]!;
-        // Look ahead up to 2 stream words to tolerate minor transcript variations
         let foundAt = -1;
         for (let delta = 0; delta <= 2 && sp + delta < stream.length; delta += 1) {
           if (stream[sp + delta]!.norm === target) {
@@ -284,12 +302,18 @@ export function alignTranscriptToSentences(
       }
 
       const ratio = matched / probeLen;
-      const minThreshold = probeLen <= 2 ? 0.99 : 0.55;
+      const distance = pos - cursor;
+      const minThreshold =
+        probeLen <= 2
+          ? 0.99
+          : probeLen <= 4 && distance > 12
+            ? 0.75
+            : 0.55;
       if (ratio < minThreshold) continue;
 
-      // Subtle distance penalty keeps repeated phrases anchored to the nearest upcoming occurrence
-      const distancePenalty = (pos - cursor) * 0.0008;
-      const score = ratio - distancePenalty;
+      // Stronger proximity preference on short turns keeps dialogue locked to the next real line
+      const distanceWeight = probeLen <= 4 ? 0.012 : 0.0015;
+      const score = ratio - distance * distanceWeight;
       if (score > bestScore) {
         bestScore = score;
         bestStartPos = pos;
@@ -298,7 +322,7 @@ export function alignTranscriptToSentences(
 
     if (bestStartPos === -1) continue;
 
-    // Trace full sentence to estimate its exact end word in the stream
+    // Trace full sentence to locate its exact end word in the timed stream
     let endPos = bestStartPos;
     let sp = bestStartPos;
     for (let w = 0; w < sentWords.length && sp < stream.length; w += 1) {

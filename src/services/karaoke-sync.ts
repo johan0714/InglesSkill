@@ -23,6 +23,8 @@ export interface KaraokeTimeline {
 export interface ActiveKaraokeState {
   sentenceId: string;
   sentenceProgress: number;
+  /** True when the speaker finished the active sentence and the video is in a pause/applause gap before the next line. */
+  inPause: boolean;
   cue: SentenceKaraokeCue;
 }
 
@@ -430,10 +432,13 @@ export function resolveActiveKaraokeState(
 
   const speechSpan = Math.max(0.25, matched.speechEnd - matched.start);
   const sentenceProgress = clamp((effectiveTime - matched.start) / speechSpan, 0, 1);
+  const inPause =
+    effectiveTime > matched.speechEnd + 0.35 && effectiveTime < matched.end - 0.12;
 
   return {
     sentenceId: matched.sentenceId,
     sentenceProgress,
+    inPause,
     cue: matched,
   };
 }

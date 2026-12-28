@@ -606,6 +606,7 @@ export function ReadingView({ onOpenImport, speech, renderYouGlish }: ReadingVie
                 setFollowVideo((v) => !v);
               }}
               syncMode={karaokeTimeline.mode}
+              inPause={activeKaraoke?.inPause ?? false}
               syncEditing={syncEditing}
               onToggleSyncEditing={() => setSyncEditing((v) => !v)}
               anchoredCount={karaokeTimeline.anchoredCount}

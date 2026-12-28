@@ -73,6 +73,38 @@ It took me months to get over my homesickness.
     expect(alignedVtt.updates[0]!.fin).toBe(17.5);
   });
 
+  it('reconoce formatos de Glasp ((00:00), [0:00], 0:00 -) y mantiene espera en aplausos sin saltarse diálogos cortos repetidos', () => {
+    const glaspInterview = `
+(00:00) Hey, dude. I'm all right. How are you?
+[0:04] [Applause]
+0:14 - Thank you. Thank you.
+- 0:17 They completely kicked me off.
+0:20 [Applause]
+0:32 You were 86'd. You were tossed.
+0:37 Thank you. Thank you.
+`;
+    const sentences = [
+      { id: 's1', en: "Hey, dude. I'm all right. How are you?" },
+      { id: 's2', en: 'Thank you. Thank you.' },
+      { id: 's3', en: 'They completely kicked me off.' },
+      { id: 's4', en: "You were 86'd. You were tossed." },
+      { id: 's5', en: 'Thank you. Thank you.' },
+    ];
+
+    const res = alignTranscriptToSentences(sentences, glaspInterview);
+    expect(res.matchedCount).toBe(5);
+
+    // s1 termina a los 4 s antes de los 10 s de aplausos; s2 empieza a los 14 s (no salta a los 37 s)
+    expect(res.updates[0]!.inicio).toBe(0);
+    expect(res.updates[0]!.fin).toBeLessThanOrEqual(4);
+    expect(res.updates[1]!.inicio).toBe(14);
+    expect(res.updates[2]!.inicio).toBe(17);
+    expect(res.updates[2]!.fin).toBeLessThanOrEqual(20);
+    // Tras 12 s de aplausos (0:20 a 0:32), s4 empieza exactamente en 0:32
+    expect(res.updates[3]!.inicio).toBe(32);
+    expect(res.updates[4]!.inicio).toBe(37);
+  });
+
   it('devuelve 0 coincidencias limpiamente ante texto sin tiempos o que no corresponde', () => {
     const noTimes = alignTranscriptToSentences(
       [{ id: 's1', en: 'Hello world.' }],

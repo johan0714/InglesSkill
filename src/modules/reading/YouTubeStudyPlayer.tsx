@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
 } from 'react';
 import {
   AlertCircle,
@@ -27,6 +28,7 @@ import {
   Sparkles,
   Timer,
   Trash2,
+  Upload,
   WifiOff,
   Youtube,
 } from 'lucide-react';
@@ -66,6 +68,7 @@ interface YouTubeStudyPlayerProps {
   followVideo?: boolean;
   onToggleFollowVideo?: () => void;
   syncMode?: KaraokeSyncMode;
+  inPause?: boolean;
   syncEditing?: boolean;
   onToggleSyncEditing?: () => void;
   anchoredCount?: number;
@@ -98,6 +101,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
       followVideo = true,
       onToggleFollowVideo,
       syncMode = 'estimated',
+      inPause = false,
       syncEditing = false,
       onToggleSyncEditing,
       anchoredCount = 0,
@@ -135,6 +139,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
     const [importingTranscript, setImportingTranscript] = useState(false);
 
     const hostRef = useRef<HTMLDivElement | null>(null);
+    const transcriptFileInputRef = useRef<HTMLInputElement | null>(null);
     const playerRef = useRef<YTPlayerInstance | null>(null);
     const isPlayingRef = useRef(false);
     const durationRef = useRef(0);
@@ -505,16 +510,17 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
       }
     };
 
-    const handleApplyPastedTranscript = async () => {
+    const handleApplyPastedTranscript = async (rawOverride?: string) => {
       if (!onImportTimedTranscript) return;
-      if (!transcriptDraft.trim()) {
-        setTranscriptError('Pega la transcripción con marcas de tiempo (por ejemplo 0:00 ...).');
+      const content = rawOverride ?? transcriptDraft;
+      if (!content.trim()) {
+        setTranscriptError('Pega la transcripción con tiempos o sube un archivo .srt / .txt / .vtt.');
         return;
       }
       setImportingTranscript(true);
       setTranscriptError(null);
       try {
-        const res = await onImportTimedTranscript(transcriptDraft);
+        const res = await onImportTimedTranscript(content);
         if (!res.ok) {
           setTranscriptError(res.message);
         } else {
@@ -523,6 +529,20 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
         }
       } finally {
         setImportingTranscript(false);
+      }
+    };
+
+    const handleTranscriptFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        setTranscriptDraft(text);
+        await handleApplyPastedTranscript(text);
+      } catch {
+        setTranscriptError('No se pudo leer el archivo seleccionado.');
+      } finally {
+        event.target.value = '';
       }
     };
 
@@ -867,14 +887,35 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                     {karaokeEnabled ? (
                       <span
                         className={`ml-auto text-[11px] font-medium ${
-                          syncMode === 'exact'
-                            ? 'text-[var(--btn-primary-bg)]'
-                            : 'text-[var(--ink-muted)]'
+                          inPause
+                            ? 'text-[var(--attention-ink)]'
+                            : syncMode === 'exact'
+                              ? 'text-[var(--btn-primary-bg)]'
+                              : 'text-[var(--ink-muted)]'
                         }`}
                       >
-                        {syncStatusLabel}
+                        {inPause ? 'Pausa / aplausos...' : syncStatusLabel}
                       </span>
                     ) : null}
+                  </div>
+                ) : null}
+
+                {karaokeEnabled && syncMode !== 'exact' && !syncEditing && onToggleSyncEditing && onImportTimedTranscript ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] bg-[var(--bg-paper)] px-3 py-2 text-[11.5px] text-[var(--ink-secondary)]">
+                    <span>
+                      Sin tiempos por oración, los aplausos o pausas desfasan el ritmo estimado.
+                    </span>
+                    <EditorialButton
+                      variant="subtle"
+                      size="xs"
+                      onClick={() => {
+                        onToggleSyncEditing();
+                        setPasteOpen(true);
+                      }}
+                    >
+                      <ClipboardPaste className="h-3 w-3" aria-hidden="true" />
+                      <span>Cargar tiempos (Glasp / SRT)</span>
+                    </EditorialButton>
                   </div>
                 ) : null}
 
@@ -987,12 +1028,30 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
 
                     {pasteOpen && onImportTimedTranscript ? (
                       <div className="space-y-2 rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-surface)] p-2.5">
-                        <label
-                          htmlFor="timed-transcript-input"
-                          className="block text-[11.5px] font-medium text-[var(--ink)]"
-                        >
-                          Transcripción con tiempos (YouTube «Mostrar transcripción», SRT o VTT)
-                        </label>
+                        <input
+                          ref={transcriptFileInputRef}
+                          type="file"
+                          accept=".srt,.vtt,.txt,text/plain"
+                          onChange={(e) => void handleTranscriptFileChange(e)}
+                          className="sr-only"
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <label
+                            htmlFor="timed-transcript-input"
+                            className="block text-[11.5px] font-medium text-[var(--ink)]"
+                          >
+                            Transcripción con tiempos (Glasp, YouTube, SRT o VTT)
+                          </label>
+                          <EditorialButton
+                            variant="subtle"
+                            size="xs"
+                            disabled={importingTranscript}
+                            onClick={() => transcriptFileInputRef.current?.click()}
+                          >
+                            <Upload className="h-3 w-3" aria-hidden="true" />
+                            <span>Subir .srt / .txt</span>
+                          </EditorialButton>
+                        </div>
                         <textarea
                           id="timed-transcript-input"
                           rows={4}
@@ -1001,7 +1060,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                             setTranscriptDraft(e.target.value);
                             setTranscriptError(null);
                           }}
-                          placeholder={'0:00\nThere is an idea in my head right now\n0:03\nthat I want to share with you.'}
+                          placeholder={'(00:00) Hey, dude. I\'m all right.\n(00:05) Have you filed your income tax returns?\n— o pega el texto de Glasp / YouTube / SRT'}
                           className="w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-paper)] p-2 font-mono text-[11.5px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
                         />
                         {transcriptError ? (
@@ -1010,7 +1069,7 @@ export const YouTubeStudyPlayer = forwardRef<YouTubeStudyPlayerHandle, YouTubeSt
                           </p>
                         ) : (
                           <p className="text-[11px] text-[var(--ink-muted)]">
-                            Alinea automáticamente todas las oraciones con sus tiempos exactos en local (sin descargar nada).
+                            Guarda el inicio y fin exacto de cada oración: durante aplausos o silencios el karaoke espera hasta que vuelvan a hablar.
                           </p>
                         )}
                         <div className="flex flex-wrap justify-end gap-1.5">

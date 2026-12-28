@@ -51,6 +51,12 @@ describe('karaoke-sync', () => {
     expect(timeline.cues[1]!.end).toBe(23);
     expect(timeline.cues[1]!.speechEnd).toBeLessThan(13);
 
+    // Durante el silencio/aplausos (t = 18 s) se detiene en s2 con inPause=true y NO salta a s3
+    const duringApplause = resolveActiveKaraokeState(timeline, 18);
+    expect(duringApplause?.sentenceId).toBe('s2');
+    expect(duringApplause?.sentenceProgress).toBe(1);
+    expect(duringApplause?.inPause).toBe(true);
+
     // Al pasar el final + margen de la última oración deja de resaltar
     expect(resolveActiveKaraokeState(timeline, 55)).toBeNull();
   });
