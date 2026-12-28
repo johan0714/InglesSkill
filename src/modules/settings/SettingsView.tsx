@@ -3,6 +3,7 @@ import {
   AlertCircle,
   Download,
   Info,
+  KeyRound,
   Trash2,
   Upload,
   Volume2,
@@ -12,6 +13,10 @@ import {
   downloadJsonFile,
   formatBackupDateForFilename,
 } from '../../database/backup';
+import {
+  getStoredGeminiApiKey,
+  saveStoredGeminiApiKey,
+} from '../../services/gemini-enrichment';
 import {
   SPEECH_SPEEDS,
   YOUGLISH_ACCENTS,
@@ -53,6 +58,8 @@ export function SettingsView({ speech }: SettingsViewProps) {
   const [restoring, setRestoring] = useState(false);
   const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
   const [wiping, setWiping] = useState(false);
+  const [geminiKeyDraft, setGeminiKeyDraft] = useState(() => getStoredGeminiApiKey());
+  const [hasGeminiKey, setHasGeminiKey] = useState(() => getStoredGeminiApiKey().length > 0);
 
   const handleToggleTranslations = async () => {
     try {
@@ -331,6 +338,91 @@ export function SettingsView({ speech }: SettingsViewProps) {
               </option>
             ))}
           </select>
+        </div>
+      </section>
+
+      {/* Enriquecimiento opcional con Gemini al subir .srt */}
+      <section
+        aria-labelledby="settings-gemini-heading"
+        className="grid grid-cols-1 gap-4 border-t border-[var(--hairline)] pt-8 md:grid-cols-3 md:gap-8"
+      >
+        <div>
+          <h2
+            id="settings-gemini-heading"
+            className="font-serif-editorial text-[1.15rem] font-medium text-[var(--ink)]"
+          >
+            Subtítulos (.srt) y Gemini
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
+            Opcional. Mejora traducciones y clasifica vocabulario específico por niveles A1–C2 al
+            subir un archivo .srt.
+          </p>
+        </div>
+
+        <div className="space-y-3 md:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="settings-gemini-key"
+              className="block text-sm font-medium text-[var(--ink)]"
+            >
+              Clave personal de Gemini API (Google AI Studio)
+            </label>
+            <span
+              className={`text-xs font-medium ${
+                hasGeminiKey ? 'text-[var(--olive)]' : 'text-[var(--ink-muted)]'
+              }`}
+            >
+              {hasGeminiKey ? 'Configurada en este dispositivo' : 'Sin clave (usa glosario curado)'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id="settings-gemini-key"
+              type="password"
+              autoComplete="off"
+              value={geminiKeyDraft}
+              onChange={(e) => setGeminiKeyDraft(e.target.value)}
+              placeholder="AIza..."
+              className="h-9 min-w-0 flex-1 rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-3 font-mono text-xs text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+            />
+            <EditorialButton
+              variant="secondary"
+              size="md"
+              disabled={geminiKeyDraft.trim().length === 0}
+              onClick={() => {
+                saveStoredGeminiApiKey(geminiKeyDraft);
+                setHasGeminiKey(true);
+                showNotice('Clave personal de Gemini guardada solo en este dispositivo.');
+              }}
+            >
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              <span>Guardar clave</span>
+            </EditorialButton>
+            {hasGeminiKey ? (
+              <EditorialButton
+                variant="destructive"
+                size="md"
+                onClick={() => {
+                  saveStoredGeminiApiKey('');
+                  setGeminiKeyDraft('');
+                  setHasGeminiKey(false);
+                  showNotice('Clave personal de Gemini eliminada de este dispositivo.');
+                }}
+              >
+                Quitar
+              </EditorialButton>
+            ) : null}
+          </div>
+
+          <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+            Se almacena únicamente en este navegador y{' '}
+            <strong className="font-medium text-[var(--ink)]">
+              nunca se incluye al exportar respaldos JSON
+            </strong>
+            . Sin clave, al subir un .srt la app funciona igualmente con tiempos exactos, traducción
+            en línea y glosario curado A2–C1.
+          </p>
         </div>
       </section>
 

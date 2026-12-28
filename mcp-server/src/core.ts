@@ -15,8 +15,14 @@ import type {
 } from '../../src/types/import';
 import {
   alignTranscriptToSentences,
-  parseTimedTranscript,
 } from '../../src/services/transcript-aligner';
+import {
+  deriveCleanTitleFromFilename,
+  groupSubtitleCuesIntoSentences as groupSubtitleCuesShared,
+  type DetectedPauseGap,
+  type GroupedSubtitleSentence,
+  type ParsedSubtitleResult,
+} from '../../src/services/subtitle-importer';
 import { normalizeYouTubeUrl } from '../../src/services/youtube';
 import { sentenceContainsVerb, tokenizeWords } from '../../src/utils/expression-matcher';
 import {
@@ -35,28 +41,8 @@ const CEFR_ORDER: Record<CEFRLevel, number> = {
   C2: 5,
 };
 
-export interface GroupedSubtitleSentence {
-  en: string;
-  parrafo: number;
-  inicio: number;
-  fin: number;
-}
-
-export interface DetectedPauseGap {
-  afterSentenceIndex: number;
-  start: number;
-  end: number;
-  duration: number;
-  reason: 'applause-or-non-speech' | 'silence';
-}
-
-export interface ParsedSubtitleResult {
-  suggestedTitle: string;
-  cueCount: number;
-  totalWords: number;
-  sentences: GroupedSubtitleSentence[];
-  pauses: DetectedPauseGap[];
-}
+export { deriveCleanTitleFromFilename };
+export type { DetectedPauseGap, GroupedSubtitleSentence, ParsedSubtitleResult };
 
 export interface VocabularyAuditEntry {
   verbo: string;
@@ -83,47 +69,6 @@ export interface OrganizedVocabularyReport {
   unmatchedVerbs: UnmatchedVerbWarning[];
 }
 
-function roundSec(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-function stripNoiseForText(raw: string): string {
-  return raw
-    .replace(/<[^>]{1,60}>/g, ' ')
-    .replace(/\[[^\]]{1,40}\]/g, ' ')
-    .replace(/\([^)]{1,40}\)/g, ' ')
-    .replace(/[♪♫]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function isNonSpeechCue(raw: string): boolean {
-  return stripNoiseForText(raw).length === 0;
-}
-
-/**
- * Derives a clean reading title from a Glasp / YouTube subtitle filename.
- * Example: "(2967) Leonardo DiCaprio Got A Shocking Look At Lassie - YouTube - transcript (English (auto-generated)).srt"
- *       -> "Leonardo DiCaprio Got A Shocking Look At Lassie"
- */
-export function deriveCleanTitleFromFilename(filePath: string): string {
-  const base = path.basename(filePath, path.extname(filePath));
-  const cleaned = base
-    .replace(/^\(\d+\)\s*/, '')
-    .replace(/\s*-\s*transcript.*$/i, '')
-    .replace(/\s*-\s*YouTube\s*$/i, '')
-    .replace(/\s*\(English[^)]*\)\s*$/i, '')
-    .replace(/[_]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned || base || 'Lectura de video';
-}
-
-/**
- * Parses SRT, VTT, YouTube, or Glasp timed transcripts and groups short subtitle cues
- * into readable sentences & paragraphs while preserving exact `inicio`/`fin` timestamps
- * and isolating applause/silence gaps so karaoke waits cleanly.
- */
 export function groupSubtitleCuesIntoSentences(
   rawSubtitles: string,
   options?: {
@@ -133,132 +78,12 @@ export function groupSubtitleCuesIntoSentences(
     sentencesPerParagraph?: number;
   }
 ): ParsedSubtitleResult {
-  const maxWords = options?.maxWordsPerSentence ?? 18;
-  const pauseSplit = options?.pauseSplitSeconds ?? 1.5;
-  const sentencesPerPara = options?.sentencesPerParagraph ?? 5;
-
-  const cues = parseTimedTranscript(rawSubtitles);
-  const sentences: GroupedSubtitleSentence[] = [];
-  const pauses: DetectedPauseGap[] = [];
-
-  let currentWords: string[] = [];
-  let currentStart: number | null = null;
-  let currentEnd: number | null = null;
-  let lastFlushedEnd: number | null = null;
-  let paragraph = 1;
-  let sentencesInCurrentPara = 0;
-
-  const advanceParagraphIfNeeded = () => {
-    if (sentencesInCurrentPara > 0) {
-      paragraph += 1;
-      sentencesInCurrentPara = 0;
-    }
-  };
-
-  const flushSentence = (forceNewParagraph = false) => {
-    if (currentWords.length === 0 || currentStart === null || currentEnd === null) return;
-    let text = currentWords.join(' ').replace(/\s+([.,?!;:])/g, '$1').trim();
-    if (text.length > 0) {
-      // Capitalize first letter cleanly when auto-captions are all lowercase
-      text = text[0]!.toUpperCase() + text.slice(1);
-      const safeEnd = roundSec(Math.max(currentStart + 0.3, currentEnd));
-      sentences.push({
-        en: text,
-        parrafo: paragraph,
-        inicio: roundSec(currentStart),
-        fin: safeEnd,
-      });
-      lastFlushedEnd = safeEnd;
-      sentencesInCurrentPara += 1;
-      if (forceNewParagraph || sentencesInCurrentPara >= sentencesPerPara) {
-        advanceParagraphIfNeeded();
-      }
-    }
-    currentWords = [];
-    currentStart = null;
-    currentEnd = null;
-  };
-
-  for (let i = 0; i < cues.length; i += 1) {
-    const cue = cues[i]!;
-    const nextCue = cues[i + 1];
-    const cueEnd =
-      cue.end !== undefined && cue.end > cue.start + 0.1
-        ? cue.end
-        : nextCue && nextCue.start > cue.start + 0.1
-          ? Math.min(nextCue.start, cue.start + 4.0)
-          : cue.start + 2.5;
-
-    if (isNonSpeechCue(cue.text)) {
-      flushSentence(false);
-      const pauseStart = lastFlushedEnd ?? cue.start;
-      const pauseDur = cueEnd - pauseStart;
-      if (sentences.length > 0 && pauseDur >= 2.5) {
-        advanceParagraphIfNeeded();
-      }
-      if (sentences.length > 0 && pauseDur >= 1.5) {
-        pauses.push({
-          afterSentenceIndex: sentences.length - 1,
-          start: roundSec(pauseStart),
-          end: roundSec(cueEnd),
-          duration: roundSec(pauseDur),
-          reason: 'applause-or-non-speech',
-        });
-      }
-      continue;
-    }
-
-    const cleaned = stripNoiseForText(cue.text);
-    const prevEnd = currentEnd ?? lastFlushedEnd;
-    const gapFromPrev = prevEnd !== null ? cue.start - prevEnd : 0;
-
-    if (prevEnd !== null && gapFromPrev >= pauseSplit) {
-      const isLongPause = gapFromPrev >= 3.0;
-      flushSentence(isLongPause);
-      if (isLongPause && sentences.length > 0) {
-        advanceParagraphIfNeeded();
-      }
-      if (sentences.length > 0 && gapFromPrev >= 2.0) {
-        const lastPause = pauses[pauses.length - 1];
-        if (!lastPause || lastPause.afterSentenceIndex !== sentences.length - 1) {
-          pauses.push({
-            afterSentenceIndex: sentences.length - 1,
-            start: roundSec(prevEnd),
-            end: roundSec(cue.start),
-            duration: roundSec(gapFromPrev),
-            reason: 'silence',
-          });
-        }
-      }
-    }
-
-    const wordsInCue = cleaned.split(/\s+/).filter(Boolean);
-    if (currentStart === null) {
-      currentStart = cue.start;
-    }
-    currentWords.push(...wordsInCue);
-    currentEnd = cueEnd;
-
-    const endsWithPunctuation = /[.?!]$/.test(cleaned);
-    if (endsWithPunctuation || currentWords.length >= maxWords) {
-      flushSentence(false);
-    }
-  }
-
-  flushSentence(false);
-
-  const totalWords = sentences.reduce((sum, s) => sum + tokenizeWords(s.en).length, 0);
-  const suggestedTitle = options?.sourceFilePath
-    ? deriveCleanTitleFromFilename(options.sourceFilePath)
-    : 'Lectura desde subtítulos';
-
-  return {
-    suggestedTitle,
-    cueCount: cues.length,
-    totalWords,
-    sentences,
-    pauses,
-  };
+  return groupSubtitleCuesShared(rawSubtitles, {
+    sourceFileName: options?.sourceFilePath,
+    maxWordsPerSentence: options?.maxWordsPerSentence,
+    pauseSplitSeconds: options?.pauseSplitSeconds,
+    sentencesPerParagraph: options?.sentencesPerParagraph,
+  });
 }
 
 function findClosestSurfaceHint(

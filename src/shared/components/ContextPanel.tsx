@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
+  BookPlus,
   Bookmark,
   BookmarkCheck,
+  Check,
   Info,
   Loader2,
   Pause,
@@ -13,9 +15,13 @@ import {
   Youtube,
 } from 'lucide-react';
 import {
+  CEFR_LEVELS,
+  VOCAB_TYPES,
   VOCAB_TYPE_LABELS,
+  type CEFRLevel,
   type DifficultWordRecord,
   type VerbRecord,
+  type VocabType,
 } from '../../types/domain';
 import {
   lookupOnlineDictionary,
@@ -72,12 +78,24 @@ export function ContextPanel({
   renderYouGlish,
   onClose,
 }: ContextPanelProps) {
-  const { findDifficultMatch, markAsDifficult, unmarkDifficult, showNotice } = useAppData();
+  const {
+    findDifficultMatch,
+    markAsDifficult,
+    unmarkDifficult,
+    addToTextVocabulary,
+    showNotice,
+  } = useAppData();
   const isOnline = useOnlineStatus();
   const [showYouGlish, setShowYouGlish] = useState(false);
   const [savingDifficult, setSavingDifficult] = useState(false);
   const [dictState, setDictState] = useState<DictionaryState>('idle');
   const [dictResult, setDictResult] = useState<DictionaryLookupResult | null>(null);
+  const [showAddVocab, setShowAddVocab] = useState(false);
+  const [vocabTranslation, setVocabTranslation] = useState('');
+  const [vocabLevel, setVocabLevel] = useState<CEFRLevel>('B1');
+  const [vocabType, setVocabType] = useState<VocabType>('verb');
+  const [savingVocab, setSavingVocab] = useState(false);
+  const [addedToVocab, setAddedToVocab] = useState(false);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const prevTargetRef = useRef<ContextPanelTarget | null>(null);
 
@@ -89,7 +107,19 @@ export function ContextPanel({
 
   useEffect(() => {
     setShowYouGlish(false);
+    setShowAddVocab(false);
+    setVocabTranslation('');
+    setVocabLevel('B1');
+    setVocabType(target && target.kind === 'unknown' && target.word.includes(' ') ? 'expresion' : 'verb');
+    setAddedToVocab(false);
   }, [targetKey]);
+
+  // Pre-fill manual vocabulary translation once when dictionary lookup resolves
+  useEffect(() => {
+    if (dictResult?.translationEs) {
+      setVocabTranslation((prev) => (prev.trim() ? prev : dictResult.translationEs ?? ''));
+    }
+  }, [dictResult]);
 
   // Automatic online dictionary lookup for words not present in imported JSON
   useEffect(() => {
@@ -201,6 +231,38 @@ export function ContextPanel({
       );
     } finally {
       setSavingDifficult(false);
+    }
+  };
+
+  const handleSaveToVocabulary = async (event: FormEvent) => {
+    event.preventDefault();
+    if (target.kind !== 'unknown') return;
+    const cleanEs = vocabTranslation.trim();
+    if (!cleanEs) {
+      showNotice('Escribe una traducción al español antes de añadirla al vocabulario.', 'error');
+      return;
+    }
+
+    setSavingVocab(true);
+    try {
+      const examples = dictResult?.examples.slice(0, 2);
+      await addToTextVocabulary(target.textoId, {
+        verbo: target.word,
+        es: cleanEs,
+        nivel: vocabLevel,
+        tipo: vocabType,
+        ipa: dictResult?.ipa,
+        ejemplos: examples && examples.length > 0 ? examples : undefined,
+      });
+      setAddedToVocab(true);
+      setShowAddVocab(false);
+    } catch (err) {
+      showNotice(
+        err instanceof Error ? err.message : 'No se pudo añadir la palabra al vocabulario.',
+        'error'
+      );
+    } finally {
+      setSavingVocab(false);
     }
   };
 
@@ -489,7 +551,124 @@ export function ContextPanel({
                   </>
                 )}
               </EditorialButton>
+
+              {target.kind === 'unknown' ? (
+                addedToVocab ? (
+                  <EditorialButton variant="subtle" disabled>
+                    <Check className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
+                    <span>Añadido a Vocabulario</span>
+                  </EditorialButton>
+                ) : (
+                  <EditorialButton
+                    variant="secondary"
+                    onClick={() => {
+                      if (!vocabTranslation.trim() && dictResult?.translationEs) {
+                        setVocabTranslation(dictResult.translationEs);
+                      }
+                      setShowAddVocab((prev) => !prev);
+                    }}
+                    aria-expanded={showAddVocab}
+                  >
+                    <BookPlus className="h-4 w-4 text-[var(--olive)]" aria-hidden="true" />
+                    <span>Añadir a Vocabulario</span>
+                  </EditorialButton>
+                )
+              ) : null}
             </div>
+
+            {target.kind === 'unknown' && showAddVocab && !addedToVocab ? (
+              <form
+                onSubmit={(e) => void handleSaveToVocabulary(e)}
+                className="space-y-3 rounded-[6px] border border-[var(--hairline)] bg-[var(--bg-paper)] p-4"
+              >
+                <div className="space-y-1">
+                  <label
+                    htmlFor="panel-vocab-es"
+                    className="block text-xs font-medium text-[var(--ink-secondary)]"
+                  >
+                    Traducción al español
+                  </label>
+                  <input
+                    id="panel-vocab-es"
+                    type="text"
+                    required
+                    value={vocabTranslation}
+                    onChange={(e) => setVocabTranslation(e.target.value)}
+                    placeholder="Ej. pizarra en blanco, superar..."
+                    className="w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--olive)] focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="panel-vocab-type"
+                      className="block text-xs font-medium text-[var(--ink-secondary)]"
+                    >
+                      Tipo
+                    </label>
+                    <select
+                      id="panel-vocab-type"
+                      value={vocabType}
+                      onChange={(e) => setVocabType(e.target.value as VocabType)}
+                      className="w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-sm text-[var(--ink)] focus:border-[var(--olive)] focus:outline-none"
+                    >
+                      {VOCAB_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                          {VOCAB_TYPE_LABELS[type]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="panel-vocab-level"
+                      className="block text-xs font-medium text-[var(--ink-secondary)]"
+                    >
+                      Nivel CEFR
+                    </label>
+                    <select
+                      id="panel-vocab-level"
+                      value={vocabLevel}
+                      onChange={(e) => setVocabLevel(e.target.value as CEFRLevel)}
+                      className="w-full rounded-[6px] border border-[var(--hairline-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-sm text-[var(--ink)] focus:border-[var(--olive)] focus:outline-none"
+                    >
+                      {CEFR_LEVELS.map((level) => (
+                        <option key={level} value={level}>
+                          {level}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  <EditorialButton
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowAddVocab(false)}
+                  >
+                    Cancelar
+                  </EditorialButton>
+                  <EditorialButton
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    disabled={savingVocab || !vocabTranslation.trim()}
+                  >
+                    {savingVocab ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        <span>Guardando...</span>
+                      </>
+                    ) : (
+                      <span>Guardar en Vocabulario</span>
+                    )}
+                  </EditorialButton>
+                </div>
+              </form>
+            ) : null}
 
             {speech && !speech.available && speech.unavailableReason ? (
               <p role="status" className="text-xs text-[var(--attention-ink)]">

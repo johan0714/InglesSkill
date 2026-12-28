@@ -373,6 +373,63 @@ export async function updateSentenceTimingsBatch(
   );
 }
 
+export async function addVerbToText(
+  textoId: string,
+  input: {
+    verbo: string;
+    es: string;
+    nivel: CEFRLevel;
+    tipo: VocabType;
+    ipa?: string;
+    explicacion?: string;
+    ejemplos?: string[];
+  }
+): Promise<{ record: VerbRecord; created: boolean }> {
+  const cleanVerb = normalizeWhitespace(input.verbo);
+  const norm = normalizeTextKey(cleanVerb);
+
+  return runTransaction(
+    [STORES.VERBS],
+    'readwrite',
+    async (tx) => {
+      const store = tx.objectStore(STORES.VERBS);
+      const existingList = await promisifyRequest<VerbRecord[]>(
+        store.index('by_textoId').getAll(textoId),
+        'No se pudo comprobar el vocabulario existente del texto'
+      );
+      const existing = existingList.find((v) => v.verboNormalizado === norm);
+      if (existing) {
+        return { record: existing, created: false };
+      }
+
+      const record: VerbRecord = {
+        id: createId('vrb'),
+        textoId,
+        verbo: cleanVerb,
+        verboNormalizado: norm,
+        es: normalizeWhitespace(input.es),
+        nivel: input.nivel,
+        tipo: input.tipo,
+      };
+      if (input.ipa && normalizeWhitespace(input.ipa).length > 0) {
+        record.ipa = normalizeWhitespace(input.ipa);
+      }
+      if (input.explicacion && normalizeWhitespace(input.explicacion).length > 0) {
+        record.explicacion = normalizeWhitespace(input.explicacion);
+      }
+      if (input.ejemplos && input.ejemplos.length > 0) {
+        record.ejemplos = input.ejemplos
+          .map((e) => normalizeWhitespace(e))
+          .filter((e) => e.length > 0);
+      }
+
+      await promisifyRequest(store.add(record), 'No se pudo guardar la palabra en el vocabulario');
+      return { record, created: true };
+    },
+    'No se pudo añadir la palabra al vocabulario'
+  );
+}
+
 export async function clearTextSentenceInicios(textoId: string): Promise<SentenceRecord[]> {
   return runTransaction(
     [STORES.SENTENCES],

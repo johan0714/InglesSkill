@@ -11,9 +11,10 @@ Aplicación web progresiva (PWA) personal y 100 % local diseñada para hispanoha
 **Cuaderno de Inglés** permite importar textos propios en formato JSON con oraciones en inglés, traducción al español y vocabulario contextual (verbos, *phrasal verbs* y expresiones multipalabra). Desde la interfaz en español puedes:
 
 - Leer textos separados por párrafos y alternar entre mostrar u ocultar traducciones.
+- **Importar directamente archivos `.srt`, `.vtt` o transcripciones de Glasp** desde el modal de importación (*Desde subtítulos (.srt / Glasp)*): agrupa automáticamente los bloques en oraciones y párrafos con marcas `inicio`/`fin` exactas para karaoke, aísla pausas largas y aplausos (`[Applause]` / `[Music]`), traduce al español en línea (MyMemory) y extrae vocabulario verificado A2–C1 desde un glosario curado local. Opcionalmente puedes guardar tu clave personal de **Gemini API** en **Configuración** (solo en tu dispositivo, nunca incluida en respaldos) para mejorar las traducciones y clasificar vocabulario específico del video por niveles `A1`–`C2`.
 - Vincular un video de **YouTube** a cada texto (desde la interfaz de Lectura o en el JSON) para estudiar en **vista lado a lado** (video fijo a la izquierda y texto a la derecha en escritorio, alternable con vista vertical sin recargar el reproductor), con **resaltado tipo karaoke palabra a palabra**, desplazamiento automático (*Seguir texto*), ajuste fino de desfase (`-1 s` / `-0.5 s` / `+0.5 s` / `+1 s`), aprendizaje automático del ritmo real del hablante con 2+ marcas (*Sincronizar → Aquí* o tecla `M`), alineación instantánea pegando la transcripción con tiempos de YouTube / SRT / VTT, pausa automática al consultar palabras y soporte opcional de `inicio`/`fin` en el JSON.
 - Escuchar oraciones completas y palabras con la API nativa `SpeechSynthesis`.
-- Consultar cualquier palabra o expresión dentro de su contexto real (con prioridad automática a expresiones multipalabra frente a palabras aisladas). Para palabras que no estén anotadas en el JSON importado, cuando hay conexión se consulta automáticamente un diccionario público en línea (*Free Dictionary API* + traducción orientativa vía *MyMemory*) mostrando significado, IPA y oraciones de ejemplo reales.
+- Consultar cualquier palabra o expresión dentro de su contexto real (con prioridad automática a expresiones multipalabra frente a palabras aisladas). Para palabras que no estén anotadas en el JSON importado, cuando hay conexión se consulta automáticamente un diccionario público en línea (*Free Dictionary API* + traducción orientativa vía *MyMemory*) mostrando significado, IPA y oraciones de ejemplo reales, y puedes pulsar **Añadir a Vocabulario** directamente desde el panel para incorporarla al texto eligiendo su tipo y nivel CEFR (`A1`–`C2`).
 - Consultar transcripciones fonéticas IPA cuando existan en el archivo importado (sin inventar datos faltantes).
 - Escuchar ejemplos reales de pronunciación mediante la integración oficial bajo demanda de **YouGlish**.
 - Explorar, filtrar y ordenar todo tu vocabulario por texto, nivel CEFR (`A1`–`C2`) y tipo.
@@ -53,10 +54,10 @@ La aplicación sigue una arquitectura modular frontend con separación estricta 
     │   ├── reading/                  # Vista de lectura, párrafos y oraciones interactivas
     │   ├── vocabulary/               # Vocabulario global con filtros, búsqueda y paginación
     │   ├── difficult/                # Palabras difíciles, notas editables y exportar/importar JSON
-    │   ├── import/                   # Modal de importación JSON, validación y resolución de títulos repetidos
-    │   └── settings/                 # Preferencias de lectura, voz, YouGlish y respaldos
+    │   ├── import/                   # Modal de importación (JSON y directo desde .srt/.vtt/Glasp), validación y duplicados
+    │   └── settings/                 # Preferencias de lectura, voz, YouGlish, clave local opcional de Gemini y respaldos
     ├── shared/
-    │   ├── components/               # AppLayout, ContextPanel, YouGlishEmbed, ConfirmDialog, EmptyState
+    │   ├── components/               # AppLayout, ContextPanel (con Añadir a Vocabulario), YouGlishEmbed, ConfirmDialog, EmptyState
     │   ├── context/                  # AppDataContext (estado sincronizado con IndexedDB)
     │   └── hooks/                    # useSpeech, useOnlineStatus
     ├── database/
@@ -69,6 +70,9 @@ La aplicación sigue una arquitectura modular frontend con separación estricta 
     │   ├── youtube.ts                # Carga bajo demanda de la IFrame API oficial de YouTube y utilidades de tiempo
     │   ├── karaoke-sync.ts           # Motor karaoke anti-deriva (exacto, ritmo aprendido y estimado) y peso por palabra
     │   ├── transcript-aligner.ts     # Alineador local de transcripciones con tiempos (YouTube, SRT y VTT)
+    │   ├── subtitle-importer.ts      # Agrupador de subtítulos .srt/.vtt/Glasp con pausas exactas y traductor MyMemory
+    │   ├── curated-cefr-lexicon.ts   # Glosario curado A2–C1 verificado con coincidencias literales en el texto
+    │   ├── gemini-enrichment.ts      # Enriquecimiento opcional con clave personal de Gemini (localStorage, nunca en respaldos)
     │   ├── dictionary.ts             # Consulta en línea bajo demanda (Free Dictionary API + MyMemory) para palabras sin anotar
     │   └── pwa.ts                    # Registro del Service Worker y actualización controlada
     ├── types/                        # Tipos de dominio, importación y YouGlish

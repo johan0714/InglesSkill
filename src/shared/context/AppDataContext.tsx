@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   addText,
+  addVerbToText,
   clearAllData,
   clearTextSentenceInicios,
   deleteDifficultWord,
@@ -67,6 +68,18 @@ interface AppDataContextValue {
   applySentenceTimings: (
     updates: { sentenceId: string; inicio: number; fin?: number }[]
   ) => Promise<SentenceRecord[]>;
+  addToTextVocabulary: (
+    textoId: string,
+    input: {
+      verbo: string;
+      es: string;
+      nivel: VerbRecord['nivel'];
+      tipo: VerbRecord['tipo'];
+      ipa?: string;
+      explicacion?: string;
+      ejemplos?: string[];
+    }
+  ) => Promise<{ record: VerbRecord; created: boolean }>;
   clearTextSyncMarks: (textoId: string) => Promise<void>;
   markAsDifficult: (
     input: SaveDifficultWordInput
@@ -244,6 +257,31 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const addToTextVocabulary = useCallback(
+    async (
+      textoId: string,
+      input: {
+        verbo: string;
+        es: string;
+        nivel: VerbRecord['nivel'];
+        tipo: VerbRecord['tipo'];
+        ipa?: string;
+        explicacion?: string;
+        ejemplos?: string[];
+      }
+    ) => {
+      const result = await addVerbToText(textoId, input);
+      if (result.created) {
+        setVerbs((prev) => [...prev, result.record]);
+        showNotice(`«${result.record.verbo}» (${result.record.nivel}) añadida a Vocabulario.`);
+      } else {
+        showNotice(`«${result.record.verbo}» ya existía en el vocabulario de este texto.`);
+      }
+      return result;
+    },
+    [showNotice]
+  );
+
   const clearTextSyncMarks = useCallback(
     async (textoId: string) => {
       const updated = await clearTextSentenceInicios(textoId);
@@ -367,6 +405,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setTextYouTubeUrl,
       setSentenceInicio,
       applySentenceTimings,
+      addToTextVocabulary,
       clearTextSyncMarks,
       markAsDifficult,
       unmarkDifficult,
@@ -397,6 +436,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setTextYouTubeUrl,
       setSentenceInicio,
       applySentenceTimings,
+      addToTextVocabulary,
       clearTextSyncMarks,
       markAsDifficult,
       unmarkDifficult,
